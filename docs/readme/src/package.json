@@ -1,1 +1,9 @@
-{ "type": "module", "private": true }
+{
+  "name": "vesper-readme-images",
+  "private": true,
+  "type": "module",
+  "description": "Captures the README images from the running demo (make shots).",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}

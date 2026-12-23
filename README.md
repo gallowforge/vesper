@@ -1,48 +1,79 @@
-<a href="https://github.com/gallowforge/vesper/releases/latest#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/hero-dark-phone.webp 2.835x"><source srcset="docs/readme/hero-dark.webp 2x"><img src="docs/readme/hero-dark.webp" width="840" alt="Vesper. A read-only operations dashboard for a home server. The Overview floats at the centre as a glass window with its status lifted out in front: Nothing needs you, with 12 of 12 services up, 9 backups verified, the restore drill passed and the heartbeat steady. Then it turns to Home Assistant is down, the phone in front does the same, and both return to all clear. Behind them float the Services, Backups and History pages and a checklist on a phone. Synthetic data from vesper demo."></picture></a><a href="https://github.com/gallowforge/vesper/releases/latest#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/hero-light-phone.webp 2.835x"><source srcset="docs/readme/hero-light.webp 2x"><img src="docs/readme/hero-light.webp" width="840" alt="Vesper. A read-only operations dashboard for a home server. The Overview floats at the centre as a dark glass window on bright daylight glass with its status lifted out in front: Nothing needs you, with 12 of 12 services up, 9 backups verified, the restore drill passed and the heartbeat steady. Then it turns to Home Assistant is down, the phone in front does the same, and both return to all clear. Behind them float the Services, Backups and History pages and a checklist on a phone. Synthetic data from vesper demo."></picture></a>
+# Vesper
 
-A well-run homelab already knows a lot about itself: the backup job records what it verified, a weekly drill restores the archives, a notifier remembers every alert, and a repo says what every config file should contain. Vesper reads all of it, adds live service health seen from the client's side, and answers one question on a phone or a desktop: does anything need you? If nothing does, it says so and shows what it checked. If something does, it names it, worst first, with the checklist that covers it. If it cannot see something, it says that too, instead of guessing. It only reads, and it is one binary with the UI inside.
+Services, backups and alerts on one read-only page that says in plain words what needs attention, and why.
 
-<p align="center"><a href="https://gallowforge.github.io/vesper/"><b>Live demo</b></a> &nbsp;·&nbsp; <a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="https://github.com/gallowforge/vesper/releases">Releases</a></p>
+[![CI](https://github.com/gallowforge/vesper/actions/workflows/ci.yml/badge.svg)](https://github.com/gallowforge/vesper/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/gallowforge/vesper)](https://github.com/gallowforge/vesper/releases/latest)
+[![Licence](https://img.shields.io/github/license/gallowforge/vesper)](LICENSE)
 
-<a href="docs/configuration.md#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/numbers-dark-phone.webp 2.835x"><source srcset="docs/readme/numbers-dark.webp 2x"><img src="docs/readme/numbers-dark.webp" width="840" alt="7.4 MB: one binary for the Pi, with the UI inside. 0 Go dependencies: the standard library only. 27 MB of RAM on a Raspberry Pi 5. 191 tests, 34 of them under real systemd." loading="lazy"></picture></a><a href="docs/configuration.md#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/numbers-light-phone.webp 2.835x"><source srcset="docs/readme/numbers-light.webp 2x"><img src="docs/readme/numbers-light.webp" width="840" alt="7.4 MB: one binary for the Pi, with the UI inside. 0 Go dependencies: the standard library only. 27 MB of RAM on a Raspberry Pi 5. 191 tests, 34 of them under real systemd." loading="lazy"></picture></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp"><img src="docs/readme/hero-light.webp" alt="Vesper's Overview on a desktop while one service is down. The page opens with the sentence Immich is down, and under it four facts: down for 4 minutes, its check on port 2283 timed out, an alert was sent to your phone at 10:40, the other 17 services are up. Three buttons open the checklist, the app and the details. Below are the last 24 hours of every service in quarter hours, four figures (17 of 18 services up, 99.92% availability, 10 of 10 backups verified, 1 open alert), the list of services, what happened since you last looked, and the backup sets." width="840"></picture>
 
-<sub>7.4 MB is the static arm64 binary on the releases page. RAM was measured on a Raspberry Pi 5 watching 22 services, 12 backup sets and 29 timers, at 0.8% of one CPU core. Every screen in these images is the real UI of <code>vesper demo</code> on synthetic data and a frozen clock.</sub>
+<p align="center"><a href="https://gallowforge.github.io/vesper/"><b>Live demo</b></a> &nbsp;·&nbsp; <a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="docs/configuration.md">Configuration</a> &nbsp;·&nbsp; <a href="docs/sources.md">What Vesper reads</a></p>
 
-## Know in one glance if the server is fine
+A home server that is looked after already knows a lot about itself. The backup job records what it verified, a restore drill reads the archives back, a notifier remembers every alert it sent, and systemd knows which job failed last night. That knowledge sits in half a dozen places, and the question you have on a phone at night is one question: does anything need me?
 
-One sentence first: "Nothing needs you", with the checks behind it, or the problem by name, with the button that opens the service and the checklist that covers it. Under it, the last 24 hours of every service in quarter hours, four key figures, every service with its day and its answer time, and what happened since you last looked. New snapshots arrive over Server-Sent Events, so the page is live without a refresh.
+Vesper reads those places, adds the health of every service as a client sees it, and answers in one sentence. If nothing needs you, it says so and shows what it checked. If something does, it names it, worst first, with the checklist that covers it. If it cannot see something, it says that instead of guessing. It runs on any Linux server with systemd, it is one binary with the interface inside, and it cannot change anything on the server.
 
-<a href="docs/configuration.md#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/overview-dark-phone.webp 2.835x"><source srcset="docs/readme/overview-dark.webp 2x"><img src="docs/readme/overview-dark.webp" width="840" alt="The Overview with Home Assistant down: the status sentence with its facts (down for 4 minutes, its check on :8443 timed out, an alert sent to your phone, the other 11 services up) and the Open Home Assistant button. Lifted out in front, the last 24 hours of every service in quarter hours, with the blip an hour ago and the outage now. Beside it, the same Overview on a phone." loading="lazy"></picture></a><a href="docs/configuration.md#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/overview-light-phone.webp 2.835x"><source srcset="docs/readme/overview-light.webp 2x"><img src="docs/readme/overview-light.webp" width="840" alt="The Overview with Home Assistant down: the status sentence with its facts (down for 4 minutes, its check on :8443 timed out, an alert sent to your phone, the other 11 services up) and the Open Home Assistant button. Lifted out in front, the last 24 hours of every service in quarter hours, with the blip an hour ago and the outage now. Beside it, the same Overview on a phone." loading="lazy"></picture></a>
+Every picture on this page is a straight capture of `vesper demo`, which serves a made-up server: 18 services, 10 backup sets, invented names and addresses.
+
+## Know in one glance that the server is fine
+
+One sentence first, then the checks behind it. Nothing else on the page asks for your attention when the answer is "Nothing needs you."
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/calm-dark.webp"><img src="docs/readme/calm-light.webp" alt="The top of the Overview when all is well: Nothing needs you, with four ticked facts under it: 18 of 18 services up, 10 backups verified with the oldest 5 hours ago, the restore drill passed on Sunday, the heartbeat steady." width="840"></picture>
+
+The same answer in a terminal, for a script or an SSH session: `vesper check` reads the live snapshot, or a saved one. Here it reads a snapshot saved from the demo's "attention" state. The exit code is 0 when all is well, 1 for a warning and 2 when something is down.
+
+```console
+$ vesper check -state demo.json
+▲ homelab · Config drift: 1 file differs from the repo.
+  warn  Config drift: 1 file differs from the repo
+        /etc/fail2ban/jail.local (differs)
+        runbook: Config drift
+
+  ● services   18/18 up · 12 probes ok, slowest 27 ms
+  ● backups    10/10 verified · newest 17h ago · 5.7 GB
+  ● drill      10 passed, 0 failed · 3d ago
+  ● alerts     1 open · 3 sent in 24 h, 7 in 7 days
+  ● timers     18 timers, 0 failed · next homelab-netprobe in 30s
+  ● drift      1 file differs · 64 files tracked
+  ● heartbeat  288/288 pings in 24 h · last 4m ago
+  ● host       cpu 6% · mem 30% · 43 °C · / 21% · /tank 42% · up 38d
+```
 
 ## Every service, seen the way a client sees it
 
-A service joins a Docker container, a systemd unit and a probe that goes through your reverse proxy with the right TLS name, so an expiring certificate or a broken route shows up. Each one keeps a day line in five-minute slots, kept across restarts, so its uptime and outages are counted over the last 24 hours; time Vesper did not watch stays unknown. Its page adds the answer time, the days left on its certificate and its restarts. Press <kbd>Ctrl</kbd> <kbd>K</kbd> and type three letters to land on any service, backup set, alert, job or checklist.
+A service joins a Docker container, a systemd unit and a probe, in any combination. The probe can go through your reverse proxy with the right TLS name, so an expiring certificate or a broken route shows up, not only a stopped container. Each service keeps a day line in five-minute slots that survives a restart, so its uptime and outages are counted over the last 24 hours, and time Vesper did not watch stays unknown instead of green. Press <kbd>Ctrl</kbd> <kbd>K</kbd> and type three letters to land on any service, backup set, alert, job or checklist.
 
-<a href="docs/configuration.md#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/services-dark-phone.webp 2.835x"><source srcset="docs/readme/services-dark.webp 2x"><img src="docs/readme/services-dark.webp" width="840" alt="Home Assistant's page: down for 4 minutes, with figures for availability, median answer time, certificate and restarts. Lifted out in front, its last 24 hours in five-minute detail, with the outage now and the blip an hour ago listed below. Beside it, the command bar: the query vau finds the Vaultwarden service, its backup set and a link to open the app." loading="lazy"></picture></a><a href="docs/configuration.md#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/services-light-phone.webp 2.835x"><source srcset="docs/readme/services-light.webp 2x"><img src="docs/readme/services-light.webp" width="840" alt="Home Assistant's page: down for 4 minutes, with figures for availability, median answer time, certificate and restarts. Lifted out in front, its last 24 hours in five-minute detail, with the outage now and the blip an hour ago listed below. Beside it, the command bar: the query vau finds the Vaultwarden service, its backup set and a link to open the app." loading="lazy"></picture></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/service-dark.webp"><img src="docs/readme/service-light.webp" alt="The page of one service, Immich, while it is down: down for 4 minutes, unhealthy after 4 failed checks, its probe timing out. Four figures: 98.6% availability with 2 outages in 24 hours, a median answer of 9.0 ms, 58 days left on the certificate, 0 restarts. Below, its last 24 hours in five-minute slots with the outage now and a short one an hour earlier, then the last 30 minutes sample by sample with the answer time drawn as a line." width="840"></picture>
 
 ## Backups you can trust, with the proof beside them
 
-Each set shows when it was last verified, its age against its own limit, its size, how much it grew this month and the row counts the backup engine checked. Thirty nights of runs come from the journal, with the line that explains a failed one, and the weekly restore drill's result for every set sits beside them, so you know the archive you would restore from has already been read back.
+Each set shows when it was last verified, its age against its own limit, its size and how much it grew. Thirty nights of runs come from the journal, with the line that explains a failed one. The restore drill's result for every set sits beside them, so you know the archive you would restore from has already been read back.
 
-<a href="https://github.com/gallowforge/homelab#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/backups-dark-phone.webp 2.835x"><source srcset="docs/readme/backups-dark.webp 2x"><img src="docs/readme/backups-dark.webp" width="840" alt="The Backups page with its figures lifted out in front: 9 of 9 sets verified in time, 161 MB of newest archives, the last run at 05:00 and the restore drill at 9 of 9. Below, every set with its age against its own limit, its size and its growth this month. Beside it, the same page on a phone." loading="lazy"></picture></a><a href="https://github.com/gallowforge/homelab#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/backups-light-phone.webp 2.835x"><source srcset="docs/readme/backups-light.webp 2x"><img src="docs/readme/backups-light.webp" width="840" alt="The Backups page with its figures lifted out in front: 9 of 9 sets verified in time, 161 MB of newest archives, the last run at 05:00 and the restore drill at 9 of 9. Below, every set with its age against its own limit, its size and its growth this month. Beside it, the same page on a phone." loading="lazy"></picture></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/backups-dark.webp"><img src="docs/readme/backups-light.webp" alt="The Backups page: thirty nightly runs as squares, twenty-nine green and one red, with the newest one described as 10 of 10 sets written, verified and pruned. Below, the restore drill: all 10 sets restored into memory and compared with the live data, with one line of proof for each set, such as pg_restore lists 214 tables in 4 databases, row counts match live." width="840"></picture>
 
-## Everything that happened, on one timeline
+Vesper does not make backups. It reads the status files and journal lines your own backup script writes. The formats are short and plain, and [What Vesper reads](docs/sources.md) lists them.
 
-Alerts, backup runs, restore drills and failed jobs, newest first. Each push from the notifier is grouped with its repeats and its all-clear, so you read "open for 3 hours" or "all-clear after 4 minutes" instead of a phone full of separate pushes. What is open right now comes from the notifier's own state, so an alert that was never resolved cannot quietly disappear, and 30 days of alerts are charted by severity.
+## Honest about what it cannot see
 
-<a href="docs/configuration.md#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/history-dark-phone.webp 2.835x"><source srcset="docs/readme/history-dark.webp 2x"><img src="docs/readme/history-dark.webp" width="840" alt="The History page with its figures lifted out in front: 1 alert open, 3 pushes in 24 hours, 7 in 7 days and the median time to all-clear. Below, alerts per day for the last 30 days and the timeline grouped by day." loading="lazy"></picture></a><a href="docs/configuration.md#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/history-light-phone.webp 2.835x"><source srcset="docs/readme/history-light.webp 2x"><img src="docs/readme/history-light.webp" width="840" alt="The History page with its figures lifted out in front: 1 alert open, 3 pushes in 24 hours, 7 in 7 days and the median time to all-clear. Below, alerts per day for the last 30 days and the timeline grouped by day." loading="lazy"></picture></a>
+If a source cannot be read, a service cannot be confirmed, or a check that is set up has never run, Vesper says what it cannot see and shows the error. It never gives an all-clear it cannot prove. Every page works on a phone, by night and by day, and installs to the home screen.
 
-## Honest about what it can't see, in your hand
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/phone-dark.webp"><img src="docs/readme/phone-light.webp" alt="The Overview on a phone when the Docker socket cannot be read. The sentence is Vesper can't read Docker: 14 services can't be confirmed, everything it can see is fine. The error is shown under it: permission denied on /var/run/docker.sock. Services up reads 4 of 18 with 14 that can't be confirmed, and there is no all-clear." width="320"></picture></p>
 
-If a source cannot be read, a service cannot be confirmed, or a check that is set up has never run, Vesper says "Vesper can't see" and shows the error, never "Nothing needs you": an all-clear it cannot prove is not given. Every page works on a phone and in two themes, night and day: Vesper follows the device until you choose one. It installs to the home screen as an app. Point it at the Markdown runbooks you already keep and their numbered steps become a checklist you tick through, kept on that device for 12 hours. Sign-in is one username-and-password form that password managers save and fill, checked against a PBKDF2 hash with 600,000 rounds.
+## Why it is different
 
-<a href="SECURITY.md#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/phones-dark-phone.webp 2.835x"><source srcset="docs/readme/phones-dark.webp 2x"><img src="docs/readme/phones-dark.webp" width="840" alt="Three phones. At the centre, Vesper can't read Docker: 9 services can't be confirmed, the error is shown, and there is no all-clear. To the right, the checklist for When DNS stops, rendered from a Markdown runbook with its first step ticked. To the left, the Jobs page with the next 24 hours on one line." loading="lazy"></picture></a><a href="SECURITY.md#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/phones-light-phone.webp 2.835x"><source srcset="docs/readme/phones-light.webp 2x"><img src="docs/readme/phones-light.webp" width="840" alt="Three phones. At the centre, Vesper can't read Docker: 9 services can't be confirmed, the error is shown, and there is no all-clear. To the right, the checklist for When DNS stops, rendered from a Markdown runbook with its first step ticked. To the left, the Jobs page with the next 24 hours on one line." loading="lazy"></picture></a>
+- **It only reads.** The collector keeps one capability, the one for reading files, and writes only under `/run/vesper`, in RAM. The web process has no network, no capabilities and no write access. A dashboard you open on a phone cannot restart, delete or reconfigure anything, because the process behind it cannot.
+- **It answers a question instead of drawing charts.** The answer comes from facts that are not metrics: which backup set was verified, which drill line failed, which alert never got its all-clear, which config file differs from the repo.
+- **It withholds the all-clear.** A blind spot is a state of its own, shown as plainly as "up" and "down".
+- **It is small.** One static binary of 8.8 MB for amd64 (8.1 MB for arm64) with the interface inside, built from the Go standard library with no other Go dependency, and no database. On an x86-64 home server watching 25 services, 12 backup sets and 31 timers, the collector of release 2.2.2 held 17 MB of memory and used 0.1% of one CPU core.
+- **Your runbooks become checklists.** Point it at the Markdown files you already keep, and their numbered steps become a list you tick through on the phone, linked from the problem they cover.
 
 ## Quickstart
 
-The quickest look is the [live demo](https://gallowforge.github.io/vesper/): the real interface in a browser tab, on a made-up server, in any of four situations.
+The quickest look is the [live demo](https://gallowforge.github.io/vesper/): the real interface in a browser tab, on the made-up server, in any of four situations.
 
-Or run it yourself on the same synthetic data, with nothing to set up:
+Or run the demo yourself, with nothing to set up:
 
 ```bash
 docker run --rm -p 8080:8080 ghcr.io/gallowforge/vesper       # then open http://localhost:8080
@@ -55,15 +86,17 @@ curl -fsSLO https://github.com/gallowforge/vesper/releases/latest/download/vespe
 chmod +x vesper-linux-amd64 && ./vesper-linux-amd64 demo     # -scenario calm | attention | incident | blind
 ```
 
-The image is only a demo: reading a host's journal, systemd and Docker socket from inside a container would hand that container most of the host, so on a real server the binary runs under systemd with exactly what it needs.
+The image is only a demo. Reading a host's journal, systemd and Docker socket from inside a container would hand that container most of the host, so on a real server the binary runs under systemd with exactly what it needs.
 
 ### Run it on your server
 
-Vesper was built around the layout of [gallowforge/homelab](https://github.com/gallowforge/homelab) (backup status files, a notifier with keyed incidents, a `_host/MANIFEST`), and every path is configurable. Without that layout, turn the homelab part off and you still get services, probes, timers and runbooks.
+It needs Linux with systemd. Everything else is optional and is left off the page where it does not exist: Docker, temperature sensors, backups, alerts, config drift.
 
 ```bash
-sudo install -m 755 vesper-linux-arm64 /usr/local/bin/vesper
-sudo install -D -m 644 deploy/vesper.conf.example /etc/vesper/vesper.conf      # then edit it (set [web] username)
+git clone https://github.com/gallowforge/vesper.git && cd vesper
+curl -fsSLO https://github.com/gallowforge/vesper/releases/latest/download/vesper-linux-amd64   # or vesper-linux-arm64
+sudo install -m 755 vesper-linux-amd64 /usr/local/bin/vesper
+sudo install -D -m 644 deploy/vesper.conf.example /etc/vesper/vesper.conf      # then edit it: your services, [web] username
 sudo install -m 644 deploy/systemd/* /etc/systemd/system/
 sudo install -m 644 deploy/tmpfiles.d/vesper.conf /etc/tmpfiles.d/ && sudo systemd-tmpfiles --create
 vesper hash-password | sudo tee /etc/vesper/password.hash >/dev/null && sudo chmod 600 /etc/vesper/password.hash
@@ -71,49 +104,88 @@ sudo systemctl daemon-reload && sudo systemctl enable --now vesper-collect.servi
 vesper check -config /etc/vesper/vesper.conf                                    # the same status in a terminal
 ```
 
-Then put it behind your reverse proxy: [`deploy/caddy/Caddyfile.example`](deploy/caddy/Caddyfile.example) is the whole Caddy side, and every option is in [docs/configuration.md](docs/configuration.md).
+Only the `[service:...]` blocks of the config need writing; [docs/configuration.md](docs/configuration.md) lists every key. The web process listens on a unix socket, so put any reverse proxy in front of it for TLS ([`deploy/caddy/Caddyfile.example`](deploy/caddy/Caddyfile.example) is the whole Caddy side), or set `[web] listen` to an address on a private network and use no proxy at all.
+
+Upgrading from 2.x: read the 3.0.0 entry in the [changelog](CHANGELOG.md) first. A config with a `repo =` line keeps working as it is.
 
 ### Build from source
 
 ```bash
 git clone https://github.com/gallowforge/vesper.git && cd vesper
-make            # builds the UI (Node 22+), then bin/vesper with the UI inside
-make test       # Go tests with the race detector, UI typecheck and tests
-make e2e        # the end-to-end run under systemd (needs root, Docker)
+make            # builds the UI (Node 22.12 or newer), then bin/vesper with the UI inside (Go 1.27)
+make verify     # every check CI runs that needs no root
+make e2e        # the end-to-end run under systemd (needs root and Docker, on a machine where Vesper is not installed)
 ```
 
 ## How it works
 
-Two small processes from the same binary, with a file in RAM between them. `vesper collect` runs as root but keeps only the capability to read, and writes one snapshot, `state.json`, to `/run/vesper` every 20 seconds. `vesper serve` runs as a throwaway user with no network of its own, takes its socket from systemd and streams each new snapshot to the browser. A reverse proxy such as Caddy adds TLS in front.
+Two small processes from the same binary, with one file in RAM between them.
 
-<a href="deploy/systemd#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/design-dark-phone.webp 2.835x"><source srcset="docs/readme/design-dark.webp 2x"><img src="docs/readme/design-dark.webp" width="840" alt="The design. The homelab's sources (the systemd journal, systemctl show, the Docker API with GET only, backup status files, notifier state, MANIFEST and git, HTTPS, TCP and DNS probes) are read by vesper collect: root, boxed in, with only CAP_DAC_READ_SEARCH, writing only /run/vesper, no internet and no listener, rated 2.4 by systemd-analyze security. It writes state.json into RAM, with 0 disk writes. vesper serve, lifted out in front, a throwaway user with no capabilities, no network at all and a socket from systemd, rated 0.5 SAFE, reads it and streams live updates over SSE to Caddy for TLS, and on to your phone." loading="lazy"></picture></a><a href="deploy/systemd#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/design-light-phone.webp 2.835x"><source srcset="docs/readme/design-light.webp 2x"><img src="docs/readme/design-light.webp" width="840" alt="The design. The homelab's sources (the systemd journal, systemctl show, the Docker API with GET only, backup status files, notifier state, MANIFEST and git, HTTPS, TCP and DNS probes) are read by vesper collect: root, boxed in, with only CAP_DAC_READ_SEARCH, writing only /run/vesper, no internet and no listener, rated 2.4 by systemd-analyze security. It writes state.json into RAM, with 0 disk writes. vesper serve, lifted out in front, a throwaway user with no capabilities, no network at all and a socket from systemd, rated 0.5 SAFE, reads it and streams live updates over SSE to Caddy for TLS, and on to your phone." loading="lazy"></picture></a>
+```text
+ the journal · systemd · Docker (GET only) · /proc and /sys · your status files · probes
+        │  read
+        ▼
+ vesper collect      root, with only the capability to read; no listener
+        │  writes one snapshot every 20 seconds
+        ▼
+ /run/vesper/state.json      in RAM, nothing on disk
+        │  read
+        ▼
+ vesper serve        a throwaway user with no network; systemd hands it a socket
+        │  Server-Sent Events
+        ▼
+ your reverse proxy (TLS)  ──▶  browser
+```
 
 | Question | Method |
 | --- | --- |
-| How is the day counted? | Each pass marks the service's current five-minute slot with the worst state seen in it; 288 slots make the day, kept across restarts in `state.json`. A slot with no sample stays unknown, so uptime is counted only over the time Vesper actually watched. |
-| How is state gathered? | A long-running collector: containers, units, probes and the host every 20 s; journal, backups, alerts, drift and runbooks every 5 min. Journal reads continue from the last cursor, so each pass reads only what is new. |
-| Where do backups and drills come from? | The backup engine's per-set status files and archive directory, plus `journalctl` for each run's result and the drill's `PASS`/`FAIL` lines, grouped by invocation ID. |
+| How is the day counted? | Each pass marks the service's current five-minute slot with the worst state seen in it; 288 slots make the day, kept across restarts in `state.json`. A slot with no sample stays unknown, so uptime is counted only over the time Vesper watched. |
+| How is state gathered? | Containers, units, probes and the host every 20 s; journal, backups, alerts, drift and runbooks every 5 min. Journal reads continue from the last cursor, so each pass reads only what is new. |
+| Which parts appear? | A part is shown when the config names its source or its default exists on the host. A part that is not set up is left out. A part you named that cannot be read is a blind spot, and the all-clear is withheld. |
+| How is a temperature judged? | Only against a limit somebody stated: yours in the config, or the one the sensor reports for itself. Without a limit the figure is shown and nothing is claimed about it. |
+| Where do backups and drills come from? | Per-set status files and the archive directory, plus the journal for each run's result and the drill's `PASS` and `FAIL` lines, grouped by invocation ID. |
 | How are alerts turned into incidents? | The notifier's `sent`, `suppressed`, `resolved` and `closed` lines are grouped per key; its state directory decides what is still open, and an incident whose push has not repeated in 8 days is marked stale. |
-| How is drift found? | Every `_host/MANIFEST` entry is compared with the live file (content, mode and owner), timers listed there must be enabled, and `git status --porcelain` counts uncommitted changes. |
+| How is drift found? | Every entry of a manifest is compared with the live file (content, mode and owner), and `git status --porcelain` counts uncommitted changes. |
 | How is the web process isolated? | Socket activation, `DynamicUser`, `PrivateNetwork=yes`, no capabilities and a strict system-call filter; the password hash arrives as a `LoadCredential`. |
 | How is a login protected? | A username compared in constant time and a PBKDF2-SHA256 hash with 600,000 rounds; a wrong username gets the same answer, delay and back-off as a wrong password. Then an HMAC-signed `HttpOnly`, `SameSite=Strict` cookie, one password check at a time, and back-off after 5 failures. |
 | How are log lines and runbooks kept safe to show? | A redactor drops URL paths and credentials, `key=value` and `--password` secrets, bearer and basic tokens, JWTs, AWS keys, UUIDs and long hex or base64 runs. Runbook HTML is escaped, only `http`, `https`, `mailto` and relative links survive, and a strict Content-Security-Policy forbids inline script. |
 
-## Quality
+## How it is tested
 
-Every push runs [`ci.yml`](.github/workflows/ci.yml), and each step also runs on a workstation.
+`make verify` runs every row below except the two that need root. [`ci.yml`](.github/workflows/ci.yml) runs all of them on every push.
 
-| Check | What it covers |
-| --- | --- |
-| `go test -race` | 60 tests: config parsing, journal and notifier parsing, incidents, the status rollup and its blind spots, the day line, the redactor, the collector on a synthetic homelab with stubbed `systemctl` and `journalctl`, login, sessions, parallel login bursts, rate limits, the event stream and how the UI's files are cached |
-| `vitest` and `tsc` | 97 tests: the day line and uptime, the status and its facts, formatting, grouping, jobs, null-safe and older snapshots, the ribbon's arithmetic (whose thread is whose, and where it lies), the collector's log lines, the command bar's search, the theme choice and its first paint, Markdown escaping and link filtering, a login form filled the way a password manager fills it, and the live demo's stand-in for the server |
-| [`scripts/e2e.sh`](scripts/e2e.sh) | 34 checks: the shipped units under real systemd with their sandbox, the day line written for every service, transient units writing real journal entries, real Docker containers, and Caddy in front for TLS, cookies and streaming |
-| [`scripts/wasm-parity.mjs`](scripts/wasm-parity.mjs) | The live demo's WebAssembly build returns exactly the snapshot `vesper demo` writes, in all four scenarios, and the UI inside the binary carries no demo code |
-| `systemd-analyze verify` and `security` | The unit files are valid; exposure 2.4 for the collector and 0.5 for the web process |
-| `gofmt`, `go vet`, `shellcheck` | Formatting and static checks |
-| gitleaks | The full history, on every push |
+| Suite | Count | Command |
+| --- | --- | --- |
+| Go tests, with the race detector | 82 tests in 6 packages | `go test -race -count=1 ./...` |
+| UI tests and typecheck | 105 tests in 14 files | `cd web && npm run typecheck && npm test` |
+| Demo parity | 8 snapshots compared | `make pages && node scripts/wasm-parity.mjs pages bin/vesper` |
+| Static checks | 3 tools | `gofmt -l .`, `go vet ./...`, `shellcheck -S warning scripts/*.sh` |
+| Both architectures build | 2 binaries | `GOOS=linux GOARCH=amd64 go build ./cmd/vesper`, and the same with `arm64` |
+| Unit files (root) | 3 files | `systemd-analyze verify deploy/systemd/*.service deploy/systemd/*.socket` |
+| End to end under systemd (root) | 35 checks | `sudo scripts/e2e.sh bin/vesper` |
+| Secrets | the full history | `gitleaks git --no-banner --redact .` |
 
-<a href="scripts/e2e.sh#gh-dark-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/proof-dark-phone.webp 2.835x"><source srcset="docs/readme/proof-dark.webp 2x"><img src="docs/readme/proof-dark.webp" width="840" alt="The end of sudo scripts/e2e.sh bin/vesper: PASS lines for the web process on its unix socket and for the path through Caddy (TLS, X-Forwarded headers, streaming), then the hardening scores, lifted out in front: vesper-collect.service 2.4 OK, vesper-web.service 0.5 SAFE, RESULT: 34 passed, 0 failed. Beside it, vesper check on a demo snapshot: 1 thing needs attention, a config drift in /etc/fail2ban/jail.local, then services, backups, drill, alerts, timers, drift, heartbeat and host, one line each." loading="lazy"></picture></a><a href="scripts/e2e.sh#gh-light-mode-only"><picture><source media="(max-width: 767px)" srcset="docs/readme/proof-light-phone.webp 2.835x"><source srcset="docs/readme/proof-light.webp 2x"><img src="docs/readme/proof-light.webp" width="840" alt="The end of sudo scripts/e2e.sh bin/vesper: PASS lines for the web process on its unix socket and for the path through Caddy (TLS, X-Forwarded headers, streaming), then the hardening scores, lifted out in front: vesper-collect.service 2.4 OK, vesper-web.service 0.5 SAFE, RESULT: 34 passed, 0 failed. Beside it, vesper check on a demo snapshot: 1 thing needs attention, a config drift in /etc/fail2ban/jail.local, then services, backups, drill, alerts, timers, drift, heartbeat and host, one line each." loading="lazy"></picture></a>
+What the suites prove:
+
+- **The collector on many machines.** The Go tests build a fake `/proc`, `/sys` and journal and run the real collector against them: an Intel and an AMD machine with NVMe and SATA drives, a Raspberry Pi with its firmware flags, a virtual machine with no sensor at all, a machine with 128 threads and 1 TiB of memory, and one with ext4, xfs, zfs and several btrfs subvolumes of one disk.
+- **Optional means optional.** A host with only systemd reports "Nothing needs you" with no blind spot, and the interface draws no empty panel for a part that is not set up. A source you named that is missing is reported as a blind spot.
+- **Old configs keep working.** The example config of 2.2.2 is loaded and run on its own layout.
+- **The status and its honesty.** The rollup, its blind spots, the day line, incidents, the redactor, login, sessions, rate limits and the event stream.
+- **The real thing under systemd.** The end-to-end run installs the shipped units with their sandbox, starts real Docker containers and transient units that write real journal entries, and puts Caddy in front for TLS, cookies and streaming. It prints `systemd-analyze security` for both units: 2.4 for the collector and 0.5 for the web process, where lower is tighter.
+- **The live demo is the product.** The WebAssembly build returns exactly the snapshot `vesper demo` writes, in all four scenarios at two points in time, and the interface inside the binary carries no demo code.
+
+## Limits
+
+- **Linux with systemd only.** Units, timers and the journal are read through `systemctl` and `journalctl`. There is no support for other init systems, the BSDs, macOS or Windows.
+- **Proven platforms.** Release binaries are static and built for `linux/amd64` and `linux/arm64`, and the demo image for the same two. The amd64 binary is run end to end in CI on Ubuntu 24.04. The arm64 binary is compiled in CI and not run there. Other machines are covered by tests that feed the collector their files, as listed above, not by running on the hardware.
+- **Containers mean Docker.** Vesper reads the Docker socket. A Podman socket that speaks the same API may work and is not tested. Services without a container can still be watched by unit or by probe.
+- **It never acts.** It does not restart a service, run a backup, send an alert or renew a certificate. It reads what your own tools did.
+- **Backups, drills, alerts and drift need your tools to write plain files.** There is no built-in reader for restic, Borg, Alertmanager or any other tool. [What Vesper reads](docs/sources.md) gives the formats, and each view is left out until its files exist.
+- **A temperature without a stated limit is only shown.** Vesper does not guess what is too hot for a CPU or a drive it does not know.
+- **One server, one account.** One instance watches the host it runs on. There is no multi-host view, and no roles: one username and password, or your proxy's sign-in.
+- **Not a metrics store.** It keeps one day of five-minute slots for each service and a short run of recent samples. For months of history, use a metrics system beside it.
+- **No TLS of its own.** Put a reverse proxy in front, or keep it on a private network.
+- **A mount point with a space in its path** cannot be named in `[host] mounts`.
 
 ## FAQ
 
@@ -126,25 +198,13 @@ Vesper is the evening star, the first light that appears when night falls: the o
 <details>
 <summary><b>How does the live demo run without a server?</b></summary>
 <br />
-The generator behind <code>vesper demo</code> is compiled to WebAssembly (<code>make pages</code>) and runs in your tab, so the page is the same interface on the same synthetic homelab, live, at your own time. Nothing is sent anywhere, and there is nothing to sign in to. The build puts the demo's code where the server's API would be; the UI inside the binary is built without it.
-</details>
-
-<details>
-<summary><b>Can it restart a service or run a backup?</b></summary>
-<br />
-No, on purpose. The web process has no network, no capabilities and no write access, and the collector only reads. A dashboard you open on your phone should not be able to break the server; the checklists tell you what to run.
+The generator behind <code>vesper demo</code> is compiled to WebAssembly (<code>make pages</code>) and runs in your tab, so the page is the same interface on the same made-up server, live, at your own time. Nothing is sent anywhere, and there is nothing to sign in to.
 </details>
 
 <details>
 <summary><b>Why not Prometheus and Grafana?</b></summary>
 <br />
-They are the right tools for metrics over time. Vesper answers a different question, "is everything fine, and if not, what do I do?", from facts that are not metrics: which backup set was verified, which drill line failed, which alert never got its all-clear, which config file drifted. It needs no database and fits in 27 MB.
-</details>
-
-<details>
-<summary><b>Do I need the gallowforge/homelab layout?</b></summary>
-<br />
-No. Services, probes, timers, host health and runbooks work on any Linux host with systemd. The backup, drill, alert and drift views read that layout's files, and every path is configurable in <code>[homelab]</code>; set <code>enabled = false</code> to turn them off.
+They are the right tools for metrics over time. Vesper answers a different question, "is everything fine, and if not, what do I do?", from facts that are not metrics. It needs no database, and it sits well beside them.
 </details>
 
 <details>
@@ -153,10 +213,19 @@ No. Services, probes, timers, host health and runbooks work on any Linux host wi
 Because the journal, the Docker socket and the backup state are root's. It keeps only <code>CAP_DAC_READ_SEARCH</code>, cannot write outside <code>/run/vesper</code>, has no listening socket and cannot reach the internet. Everything that talks to a browser runs in the other, unprivileged process.
 </details>
 
-## Contributing
+<details>
+<summary><b>Why is the config section for backups and alerts called <code>[homelab]</code>?</b></summary>
+<br />
+It is the name the section has had since the first release, and renaming it would break every existing config. It holds the paths of the optional views, and none of them is required.
+</details>
 
-Issues and pull requests are welcome, especially a new source (another backup tool's status, another notifier) or a check that would have caught a real problem earlier; run `make test` first, and keep demo data obviously fake. The README images come from [`scripts/readme-visuals.sh`](scripts/readme-visuals.sh), which captures `vesper demo` and renders it as glass.
+## Security, changes, licence
 
-## Licence
+- [SECURITY.md](SECURITY.md): the model, what each process can reach, and how to report a problem.
+- [CHANGELOG.md](CHANGELOG.md): every release, with what an upgrade needs.
+- [docs/readme/IDENTITY.md](docs/readme/IDENTITY.md): the look, and how the images on this page are made (`make shots`).
+- [MIT](LICENSE).
 
-[MIT](LICENSE). Built by Ali Husain.
+Issues and pull requests are welcome, especially a reader for another backup tool or notifier. Run `make verify` first, and keep demo data obviously made up.
+
+Made by [Ali Husain](https://gallowforge.github.io).
