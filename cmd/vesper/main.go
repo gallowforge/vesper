@@ -1,4 +1,4 @@
-// Command vesper is a self-hosted operations dashboard for a homelab.
+// Command vesper is a read-only dashboard for a home server.
 //
 //	vesper collect        gather state into state.json (privileged, no network listener)
 //	vesper serve          serve the dashboard (unprivileged, reads state.json)
@@ -74,7 +74,7 @@ func main() {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprint(w, `Vesper: a self-hosted operations dashboard for a homelab.
+	fmt.Fprint(w, `Vesper: a read-only dashboard for a home server.
 
 Usage:
   vesper collect [-config FILE] [-once]   gather state into state.json (run as root, no listener)

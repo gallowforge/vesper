@@ -133,7 +133,7 @@ function ServiceDetail({ snap, now, id }: ViewProps & { id: string }) {
         { label: 'Availability, 24 h', value: fmtPct(up).replace('%', ''), unit: up != null ? '%' : undefined, caption: outages.length ? `${plural(outages.length, 'outage')} in 24 h` : 'no outage seen', level: up != null && up < 99.9 ? 'warn' : undefined },
         { label: 'Median answer', value: s.probe ? fmtMs(p50).replace(' ms', '') : '—', unit: s.probe && p50 != null ? 'ms' : undefined, caption: s.probe ? `p95 ${fmtMs(p95)}` : 'not probed' },
         { label: 'Certificate', value: s.probe?.cert_days ?? '—', unit: s.probe?.cert_days != null ? 'days' : undefined, caption: s.probe?.cert_days != null ? 'until it expires' : 'no TLS check', level: s.probe?.cert_days != null && s.probe.cert_days < 14 ? 'warn' : undefined },
-        { label: 'Restarts', value: s.restarts ?? '—', caption: s.kind !== 'container' ? 'not tracked for units' : s.restarts == null ? 'not reported' : 'since the container was created', level: (s.restarts ?? 0) > 3 ? 'warn' : undefined },
+        { label: 'Restarts', value: s.kind === 'container' ? (s.restarts ?? 0) : '—', caption: s.kind !== 'container' ? 'not tracked for units' : 'since the container was created', level: (s.restarts ?? 0) > 3 ? 'warn' : undefined },
       ]} />
       <Section title="Last 24 hours" aside={<span class="tnum">{daySeen(day) < 276 ? `seen ${Math.round(daySeen(day) / 12)} of 24 h` : 'five-minute resolution'}</span>}>
         <div class="panel">

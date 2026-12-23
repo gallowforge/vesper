@@ -2,7 +2,7 @@ import { Component, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Level, Session, Snapshot } from './types'
 import { follow, getSession, logout, readCachedSnap, type StreamState } from './api'
-import { heroOf, levelRank, normalizeSnap, serverNow, servicesLevel, worst } from './derive'
+import { heroOf, levelRank, normalizeSnap, parts, serverNow, servicesLevel, worst } from './derive'
 import { ago, precise } from './format'
 import { IconBackups, IconChecklist, IconHistory, IconJobs, IconLogout, IconMore, IconOverview, IconSearch, IconServices, IconSystem, Mark } from './components/icons'
 import { Dot, Empty, Glyph, PageHead, ThemeSwitch } from './components/ui'
@@ -284,6 +284,12 @@ export function App() {
   const live = stream === 'live' && age <= 90_000 && online
   const liveText = !online ? 'Offline' : live ? 'Live' : stream === 'reconnecting' ? 'Reconnecting' : age > 90_000 ? 'Lost sight' : 'Connecting'
   const known = NAV.some((n) => n.id === page) || page === 'more'
+  // a host with no backup source has no Backups page to go to; on a phone
+  // System takes its place in the tab bar
+  const hasBackups = parts(snap).backups
+  const nav = NAV.filter((n) => n.id !== 'backups' || hasBackups)
+  const tabs = nav.filter((n) => n.tab && (n.id !== 'system' || !hasBackups))
+  const inMore: NavId[] = hasBackups ? ['jobs', 'system', 'runbooks'] : ['jobs', 'runbooks']
   const hostLevel = snap.status.level === 'info' ? 'ok' : snap.status.level
 
   return (
@@ -302,7 +308,7 @@ export function App() {
           <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
         </button>
         <nav class="nav" aria-label="Sections">
-          {NAV.map((n) => {
+          {nav.map((n) => {
             const Icon = n.icon
             const a = state[n.id]
             const bad = a.level === 'crit' || a.level === 'warn' || a.level === 'unknown'
@@ -344,14 +350,14 @@ export function App() {
             {page === 'jobs' && <div class="page"><JobsView {...props} /></div>}
             {page === 'system' && <div class="page"><SystemView {...props} /></div>}
             {page === 'runbooks' && <div class="page"><RunbooksView {...props} /></div>}
-            {page === 'more' && <div class="page"><More snap={snap} levels={state} onSearch={() => setPalette(true)} /></div>}
+            {page === 'more' && <div class="page"><More snap={snap} levels={state} pages={inMore} onSearch={() => setPalette(true)} /></div>}
             {!known && <div class="page"><PageHead title="Page not found" /><Empty>Vesper has no page at this address.<code>#/{route.join('/')}</code><a class="btn" href="#/">Back to the overview</a></Empty></div>}
           </div>
         </Guard>
       </main>
 
       <nav class="tabbar" aria-label="Sections">
-        {NAV.filter((n) => n.tab && n.id !== 'system').map((n) => {
+        {tabs.map((n) => {
           const Icon = n.icon
           const a = state[n.id]
           const bad = a.level === 'crit' || a.level === 'warn' || a.level === 'unknown'
@@ -364,10 +370,10 @@ export function App() {
           )
         })}
         {(() => {
-          const lv = worst([state.jobs.level, state.system.level, state.runbooks.level])
+          const lv = worst(inMore.map((id) => state[id].level))
           const bad = lv === 'crit' || lv === 'warn' || lv === 'unknown'
           return (
-            <a href="#/more" class="tab" aria-current={page === 'more' || page === 'jobs' || page === 'system' || page === 'runbooks' ? 'page' : undefined}>
+            <a href="#/more" class="tab" aria-current={page === 'more' || inMore.includes(page) ? 'page' : undefined}>
               <IconMore size={20} />
               {bad && <span class="badge"><Glyph level={lv} size={11} /></span>}
               <span>More</span>

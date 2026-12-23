@@ -9,6 +9,25 @@ export function worst(levels: Level[]): Level {
   return levels.reduce<Level>((w, l) => (levelRank[l] > levelRank[w] ? l : w), 'ok')
 }
 
+/** How far a reading is from the limit stated for it: within 5 °C warns, at it
+ *  is critical. A reading with no stated limit is never judged. */
+export function tempLevel(c: number, limit?: number): Level | undefined {
+  if (limit == null) return undefined
+  return c >= limit ? 'crit' : c >= limit - 5 ? 'warn' : undefined
+}
+
+/** The parts of a host that are optional. Each is shown only where it is set
+ *  up; a host without one has nothing to say about it, and no empty page. */
+export function parts(s: Snapshot): { backups: boolean; alerts: boolean; drift: boolean; heartbeat: boolean; health: boolean } {
+  return {
+    backups: s.backups?.level !== 'off' || s.drill?.level !== 'off',
+    alerts: s.alerts?.level !== 'off',
+    drift: s.drift?.level !== 'off',
+    heartbeat: s.heartbeat?.level !== 'off',
+    health: s.health?.level !== 'off',
+  }
+}
+
 export function servicesLevel(s: Service[]): Level {
   return worst(s.map((x) => x.level))
 }
@@ -435,6 +454,7 @@ export function telemetry(s: Snapshot): string[] {
   const load = h.load?.[0]
   if (h.cpu_pct != null) out.push(`host cpu ${Math.round(h.cpu_pct)}%${load != null ? ` · load ${load.toFixed(2)}` : ''}`)
   if (h.temp_c != null) out.push(`host ${h.temp_c.toFixed(1)} °C`)
+  for (const x of h.sensors ?? []) out.push(`${x.name} ${x.c.toFixed(1)} °C`)
   out.push(`snapshot ${clock(s.generated)} · schema ${s.schema}`)
   return out
 }

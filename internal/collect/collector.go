@@ -74,6 +74,7 @@ type restartMark struct {
 }
 
 type slowData struct {
+	homelab   config.Homelab // [homelab] with every part that is not set up on this host blanked
 	backups   []snapshot.BackupSet
 	backupRun []snapshot.Run
 	drill     []snapshot.DrillRun
@@ -230,21 +231,26 @@ func (c *Collector) Collect(ctx context.Context) *snapshot.Snapshot {
 		sources[k] = v
 	}
 
-	s.Backups = snapshot.Backups{Sets: c.slow.backups, Runs: c.slow.backupRun}
+	h := c.slow.homelab // only what is set up on this host
+	s.Backups = snapshot.Backups{Sets: c.slow.backups, Runs: c.slow.backupRun, Off: h.BackupConf == "" && h.BackupUnit == ""}
 	s.Drill = snapshot.Drill{Runs: c.slow.drill}
-	s.Alerts = snapshot.Alerts{Incidents: c.slow.incidents, Sent24h: c.slow.sent24h, Sent7d: c.slow.sent7d}
+	s.Alerts = snapshot.Alerts{Incidents: c.slow.incidents, Sent24h: c.slow.sent24h, Sent7d: c.slow.sent7d, Off: h.NotifyTag == ""}
 	s.Drift = c.slow.drift
+	if h.Manifest == "" {
+		s.Drift = snapshot.Drift{Result: "off", Files: []snapshot.DriftFile{}, Disabled: []string{}}
+	}
 	s.Runbooks = c.slow.runbooks
 	for i := range s.Timers {
 		s.Timers[i].Runs = c.slow.runs[s.Timers[i].Activates]
 	}
-	h := c.Cfg.Homelab
-	if h.Enabled {
+	if h.HeartbeatUnit != "" {
 		s.Heartbeat = heartbeat(h.HeartbeatUnit, c.slow.runs[h.HeartbeatUnit], now)
+	}
+	if h.HealthUnit != "" {
 		s.Health = health(h, c.slow.runs[h.HealthUnit], c.slow.notify, c.slow.incidents)
 		s.Health.Unit = h.HealthUnit
-		s.Drill.Unit = h.DrillUnit
 	}
+	s.Drill.Unit = h.DrillUnit
 	if s.Services == nil {
 		s.Services = []snapshot.Service{}
 	}
@@ -535,15 +541,27 @@ func (c *Collector) collectSlow(ctx context.Context, now time.Time) {
 		c.slow.sources[name] = src
 		c.note(name, err)
 	}
-	h := c.Cfg.Homelab
+	h := c.setUp(ctx)
+	c.slow.homelab = h
+	for _, name := range []string{"backups", "alerts", "drift"} {
+		delete(c.slow.sources, name) // tracked again below, when the source is set up
+	}
 	days := func(n int) time.Duration { return time.Duration(n) * 24 * time.Hour }
 
-	units := append([]string(nil), c.Cfg.Timers.History...)
-	if h.Enabled {
-		for _, u := range []string{h.BackupUnit, h.DrillUnit, h.HealthUnit, h.HeartbeatUnit} {
-			if u != "" && !contains(units, u) {
-				units = append(units, u)
-			}
+	// the units whose runs are read: the ones [timers] history names, and the
+	// homelab's own where they are set up
+	all := c.Cfg.Homelab
+	var units []string
+	for _, u := range c.Cfg.Timers.History {
+		named := c.Cfg.Timers.Explicit
+		ours := u == all.BackupUnit || u == all.DrillUnit || u == all.HealthUnit || u == all.HeartbeatUnit
+		if named || !ours {
+			units = append(units, u)
+		}
+	}
+	for _, u := range []string{h.BackupUnit, h.DrillUnit, h.HealthUnit, h.HeartbeatUnit} {
+		if u != "" && !contains(units, u) {
+			units = append(units, u)
 		}
 	}
 	track("journal", func() error {
@@ -582,7 +600,7 @@ func (c *Collector) collectSlow(ctx context.Context, now time.Time) {
 		}
 		return nil
 	})
-	if h.Enabled {
+	if h.BackupConf != "" {
 		track("backups", func() error {
 			b, err := c.readBackups()
 			if err == nil {
@@ -590,6 +608,8 @@ func (c *Collector) collectSlow(ctx context.Context, now time.Time) {
 			}
 			return err
 		})
+	}
+	if h.NotifyTag != "" {
 		track("alerts", func() error {
 			states, err := c.readNotifyStates()
 			if err != nil {
@@ -616,6 +636,8 @@ func (c *Collector) collectSlow(ctx context.Context, now time.Time) {
 			}
 			return nil
 		})
+	}
+	if h.Manifest != "" {
 		track("drift", func() error {
 			c.slow.drift = c.readDrift(ctx, now)
 			if c.slow.drift.Error != "" {
@@ -629,6 +651,53 @@ func (c *Collector) collectSlow(ctx context.Context, now time.Time) {
 		c.slow.runbooks = rbs
 		return err
 	})
+}
+
+// setUp returns [homelab] with every part blanked that is not set up on this
+// host. A part is set up when the config file names it, or when the file or
+// unit its default points at exists. So a host without backups, a notifier
+// or a MANIFEST shows none of them, and an install that names a source is
+// told when that source cannot be read.
+func (c *Collector) setUp(ctx context.Context) config.Homelab {
+	h := c.Cfg.Homelab
+	if !h.Enabled {
+		return config.Homelab{}
+	}
+	exists := func(p string) bool {
+		if p == "" {
+			return false
+		}
+		_, err := os.Lstat(c.path(p))
+		return !os.IsNotExist(err) // a path Vesper may not look at is there, as far as it can tell
+	}
+	if !h.Named("backup_conf") && !exists(h.BackupConf) {
+		h.BackupConf = ""
+	}
+	if !h.Named("repo", "manifest") && !exists(h.Manifest) {
+		h.Manifest, h.Repo = "", ""
+	}
+	if !h.Named("notify_tag", "notify_state") && !exists(h.NotifyState) {
+		h.NotifyTag = ""
+	}
+	units := map[string]*string{"backup_unit": &h.BackupUnit, "drill_unit": &h.DrillUnit, "health_unit": &h.HealthUnit, "heartbeat_unit": &h.HeartbeatUnit}
+	var ask []string
+	for key, u := range units {
+		if *u != "" && !h.Named(key) {
+			ask = append(ask, *u)
+		}
+	}
+	if len(ask) > 0 {
+		sort.Strings(ask)
+		// if systemd cannot be asked, the units stay expected: not knowing is never read as "not there"
+		if props, err := c.showUnits(ctx, ask, "LoadState"); err == nil {
+			for key, u := range units {
+				if !h.Named(key) && props[*u]["LoadState"] == "not-found" {
+					*u = ""
+				}
+			}
+		}
+	}
+	return h
 }
 
 func (c *Collector) tail(key string, match []string, window time.Duration, max int) *journal.Tail {
@@ -751,6 +820,20 @@ func health(h config.Homelab, runs []snapshot.Run, states []journal.NotifyState,
 			hc.Prio = prio[key]
 		}
 		out.Categories = append(out.Categories, hc)
+		delete(open, key)
+	}
+	// A category the list does not name still shows while it is open, so a
+	// health check with its own categories needs no list to be seen.
+	var extra []string
+	for key := range open {
+		if strings.HasPrefix(key, "health-") && !stale[key] {
+			extra = append(extra, key)
+		}
+	}
+	sort.Strings(extra)
+	for _, key := range extra {
+		t := open[key].Opened
+		out.Categories = append(out.Categories, snapshot.HealthCategory{Name: strings.TrimPrefix(key, "health-"), Open: true, Since: &t, Prio: prio[key]})
 	}
 	return out
 }

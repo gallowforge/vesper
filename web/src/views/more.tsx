@@ -4,12 +4,12 @@ import { Glyph, PageHead, ThemeSwitch } from '../components/ui'
 import { IconChecklist, IconChevron, IconJobs, IconSearch, IconSystem } from '../components/icons'
 import { plural } from '../format'
 
-export function More({ snap, levels, onSearch }: { snap: Snapshot; levels: Record<string, { level: Level; count?: string }>; onSearch: () => void }) {
+export function More({ snap, levels, pages, onSearch }: { snap: Snapshot; levels: Record<string, { level: Level; count?: string }>; pages: string[]; onSearch: () => void }) {
   const rows = [
-    { href: '#/system', icon: IconSystem, title: 'System', sub: 'Host health, checks, config drift and what Vesper can see', level: levels.system.level },
+    { href: '#/system', icon: IconSystem, title: 'System', sub: 'Host health, checks and what Vesper can see', level: levels.system.level },
     { href: '#/jobs', icon: IconJobs, title: 'Jobs', sub: `${plural(snap.timers.filter((t) => t.highlight).length, 'homelab job')} and when they run next`, level: levels.jobs.level },
     { href: '#/runbooks', icon: IconChecklist, title: 'Checklists', sub: snap.runbooks.length ? `${plural(snap.runbooks.length, 'checklist')} to follow step by step` : 'None configured', level: levels.runbooks.level },
-  ]
+  ].filter((r) => pages.includes(r.href.slice(2)))
   return (
     <div>
       <PageHead title="More" />

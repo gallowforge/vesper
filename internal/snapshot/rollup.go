@@ -27,15 +27,28 @@ func Finalize(s *Snapshot, now time.Time) {
 
 	// host
 	s.Host.Level = OK
-	if t := s.Host.TempC; t != nil {
-		switch {
-		case *t >= 85:
-			s.Host.Level = Crit
-			add(Crit, "host", "temp", fmt.Sprintf("CPU at %.0f °C", *t), "Throttling starts at 85 °C.", "host-temp")
-		case *t >= 80:
-			s.Host.Level = Warn
-			add(Warn, "host", "temp", fmt.Sprintf("CPU at %.0f °C", *t), "Running hot; throttling starts at 85 °C.", "host-temp")
+	// A temperature is judged only against a limit somebody stated: the
+	// config, the sensor itself, or a Raspberry Pi's firmware. One sensor's
+	// "hot" is another's normal, so without a limit Vesper shows the figure
+	// and says nothing about it.
+	hot := func(name, ref string, t float64, limit *float64) {
+		if limit == nil {
+			return
 		}
+		switch {
+		case t >= *limit:
+			s.Host.Level = Worst(s.Host.Level, Crit)
+			add(Crit, "host", ref, fmt.Sprintf("%s at %.0f °C", name, t), fmt.Sprintf("At its limit of %.0f °C.", *limit), "host-temp")
+		case t >= *limit-TempMargin:
+			s.Host.Level = Worst(s.Host.Level, Warn)
+			add(Warn, "host", ref, fmt.Sprintf("%s at %.0f °C", name, t), fmt.Sprintf("Running hot; its limit is %.0f °C.", *limit), "host-temp")
+		}
+	}
+	if t := s.Host.TempC; t != nil {
+		hot("CPU", "temp", *t, s.Host.TempLimitC)
+	}
+	for _, x := range s.Host.Sensors {
+		hot(x.Name, "temp-"+x.Name, x.C, x.LimitC)
 	}
 	if th := s.Host.Throttled; th != nil {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(*th, "0x"), 16, 64); err == nil {
@@ -92,6 +105,9 @@ func Finalize(s *Snapshot, now time.Time) {
 
 	// backups
 	s.Backups.Level = OK
+	if s.Backups.Off && len(s.Backups.Sets) == 0 && len(s.Backups.Runs) == 0 {
+		s.Backups.Level = Off // none is set up: nothing to expect
+	}
 	s.Backups.Bytes = 0
 	for i := range s.Backups.Sets {
 		b := &s.Backups.Sets[i]
@@ -139,6 +155,9 @@ func Finalize(s *Snapshot, now time.Time) {
 
 	// alerts
 	s.Alerts.Level = OK
+	if s.Alerts.Off && len(s.Alerts.Incidents) == 0 {
+		s.Alerts.Level = Off // no notifier is set up
+	}
 	s.Alerts.Open = []Incident{}
 	failedSends := 0
 	for i := range s.Alerts.Incidents {
@@ -196,6 +215,8 @@ func Finalize(s *Snapshot, now time.Time) {
 		if s.Drift.Uncommitted > 0 {
 			s.Drift.Level = Info
 		}
+	case "off":
+		s.Drift.Level = Off // no MANIFEST is set up
 	default:
 		s.Drift.Level = Unknown
 	}
@@ -252,6 +273,10 @@ func Finalize(s *Snapshot, now time.Time) {
 		s.Status.Headline = "Maintenance mode. " + s.Status.Headline
 	}
 }
+
+// TempMargin is how close to its limit, in degrees Celsius, a temperature
+// starts to count as running hot.
+const TempMargin = 5
 
 // headline says the state of the server in one plain sentence.
 func headline(att, blind []Attention) string {
@@ -344,7 +369,7 @@ func blindSpots(s *Snapshot) []Attention {
 		}
 		put(t[0], "source-"+src.Name, title, detail, firstLine(src.Error), true)
 	}
-	if s.Drift.Result != "clean" && s.Drift.Result != "drift" {
+	if s.Drift.Result != "clean" && s.Drift.Result != "drift" && s.Drift.Result != "off" {
 		put("drift", "manifest", "Vesper can't check for config drift", "The live files can't be compared with the repo.", firstLine(s.Drift.Error), false)
 	}
 	if s.Heartbeat.Unit != "" && s.Heartbeat.Last == nil {
@@ -354,7 +379,7 @@ func blindSpots(s *Snapshot) []Attention {
 		put("drill", "none", "No restore drill in the journal yet", "The drill runs weekly; until one has run, no backup has been proven restorable.", "", false)
 	}
 	if s.Health.Unit != "" && s.Health.Last == nil {
-		put("health", "none", "No daily health check in the journal yet", "The checks Uptime Kuma can't make have not run since the journal begins.", "", false)
+		put("health", "none", "No daily health check in the journal yet", "The daily checks have not run since the journal begins.", "", false)
 	}
 	return out
 }

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ViewProps } from '../app'
 import type { Attention, Level, Snapshot } from '../types'
-import { areaHref, awayEvents, bucket, clearFacts, dayUptime, daySeen, durationWords, fleetDay, fullDay, heroOf, notableTimers, prioLevel, servicesLevel, slotStart, tailRows, telemetry, weekday, worst, type Event, type Hero } from '../derive'
-import { ago, bytes, clock, inAbout, ms, pct, plural, precise, sourceName } from '../format'
+import { areaHref, awayEvents, bucket, clearFacts, dayUptime, daySeen, durationWords, fleetDay, fullDay, heroOf, notableTimers, parts, prioLevel, servicesLevel, slotStart, tailRows, telemetry, tempLevel, weekday, worst, type Event, type Hero } from '../derive'
+import { ago, bytes, clock, inAbout, mem as memSize, ms, pct, plural, precise, sourceName } from '../format'
 import { safeHref } from '../markdown'
 import { Btn, Day, Empty, Figures, Glyph, Meter, still, type FigProps, useDesk, useMotion, useTip } from '../components/ui'
 import { IconAlert, IconBackups, IconCheck, IconChevron, IconClose, IconDrill, IconExternal, IconEyeOff, IconPulse, IconX } from '../components/icons'
@@ -225,15 +225,25 @@ function figures(s: Snapshot, now: number): FigProps[] {
   const verified = s.backups.sets.map((b) => ms(b.last_ok)).filter(isFinite)
   const newest = verified.length ? Math.max(...verified) : NaN
   const sLevel = servicesLevel(s.services)
+  const has = parts(s)
+  const h = s.host
+  const mem = h.mem_total ? 100 - pct(h.mem_available, h.mem_total) : 0
+  const disk = h.disks[0]
   const out: FigProps[] = [
     { label: 'Services up', value: up, unit: `/ ${svcs.length}`, caption: up === svcs.length ? 'every check answering' : sLevel === 'unknown' ? `${svcs.length - up} can't be confirmed` : svcs.filter((x) => x.state !== 'up').map((x) => x.title).slice(0, 2).join(', ') + (svcs.length - up > 2 ? ` and ${svcs.length - up - 2} more` : '') + ' not up', level: sLevel === 'info' ? undefined : sLevel },
     { label: 'Availability', value: avail == null ? '—' : fmtPct(avail).replace('%', ''), unit: avail == null ? undefined : '%', caption: seen === 0 ? 'no history yet' : seen < 276 ? `over the ${Math.max(1, Math.round(seen / 12))} h Vesper watched` : 'last 24 hours, all services' },
-    { label: 'Backups verified', value: s.backups.sets.length - bad, unit: `/ ${s.backups.sets.length}`, caption: isFinite(newest) ? `last at ${clock(new Date(newest).toISOString())}` : 'none yet', level: s.backups.level === 'info' ? undefined : s.backups.level },
+    // a host with no backup source has no backups to count: its memory stands there instead
+    has.backups
+      ? { label: 'Backups verified', value: s.backups.sets.length - bad, unit: `/ ${s.backups.sets.length}`, caption: isFinite(newest) ? `last at ${clock(new Date(newest).toISOString())}` : 'none yet', level: s.backups.level === 'info' || s.backups.level === 'off' ? undefined : s.backups.level }
+      : { label: 'Memory', value: Math.round(mem), unit: '%', caption: `${memSize(h.mem_total - h.mem_available)} of ${memSize(h.mem_total)}`, level: mem > 90 ? 'warn' : undefined },
   ]
   const open = s.alerts.open.length
   const d = s.drill.runs[0]
   if (open) out.push({ label: 'Open alerts', value: open, caption: `opened ${clock(s.alerts.open[0].opened)}`, level: worst(s.alerts.open.map((i) => prioLevel(i.prio))) })
-  else out.push({ label: 'Restore drill', value: d ? d.passed : '—', unit: d ? `/ ${d.passed + d.failed}` : undefined, caption: d ? `${d.failed ? 'failed' : 'passed'} ${weekday(d.end, now)}` : s.drill.level === 'off' ? 'not set up' : 'none has run yet', level: s.drill.level === 'crit' || s.drill.level === 'warn' || s.drill.level === 'unknown' ? s.drill.level : undefined })
+  else if (!has.backups || s.drill.level === 'off') out.push(disk
+    ? { label: `Disk ${disk.mount}`, value: Math.round(pct(disk.used, disk.size)), unit: '%', caption: `${bytes(disk.used)} of ${bytes(disk.size)}`, level: pct(disk.used, disk.size) >= 90 ? 'warn' : undefined }
+    : { label: 'Scheduled jobs', value: s.timers.filter((t) => t.highlight).length, caption: 'watched by Vesper' })
+  else out.push({ label: 'Restore drill', value: d ? d.passed : '—', unit: d ? `/ ${d.passed + d.failed}` : undefined, caption: d ? `${d.failed ? 'failed' : 'passed'} ${weekday(d.end, now)}` : 'none has run yet', level: s.drill.level === 'crit' || s.drill.level === 'warn' || s.drill.level === 'unknown' ? s.drill.level : undefined })
   return out
 }
 
@@ -311,12 +321,13 @@ function HostMini({ snap }: { snap: Snapshot }) {
   const mem = h.mem_total ? 100 - pct(h.mem_available, h.mem_total) : 0
   const disk = h.disks[0]
   const temp = h.temp_c
+  const limit = h.temp_limit_c
   return (
     <section class="rail-sec" aria-label="System">
-      <div class="sec-h"><h2>System</h2><a class="more" href="#/system">{h.cpus} cores · up {precise(h.uptime_s * 1000).replace(/ \d+[hm]$/, '')}</a></div>
+      <div class="sec-h"><h2>System</h2><a class="more" href="#/system">{plural(h.cpus, 'thread')} · up {precise(h.uptime_s * 1000).replace(/ \d+[hm]$/, '')}</a></div>
       <div class="gauge"><span class="k">CPU</span><span class="v">{h.cpu_pct != null ? `${Math.round(h.cpu_pct)}%` : '—'} · load {h.load[0].toFixed(2)}</span><Meter pct={h.cpu_pct ?? 0} level="plain" label="CPU" /></div>
-      {temp != null && <div class="gauge"><span class="k">Temperature</span><span class="v">{Math.round(temp)} °C{h.throttled === '0x0' ? ' · not throttled' : ''}</span><Meter pct={pct(temp, 85)} level={temp >= 80 ? 'warn' : 'plain'} label="Temperature against 85 °C" /></div>}
-      <div class="gauge"><span class="k">Memory</span><span class="v">{bytes(h.mem_total - h.mem_available)} of {bytes(h.mem_total)}</span><Meter pct={mem} level={mem > 90 ? 'warn' : 'plain'} label="Memory" /></div>
+      {temp != null && <div class="gauge"><span class="k">Temperature</span><span class="v">{Math.round(temp)} °C{h.throttled === '0x0' ? ' · not throttled' : ''}</span><Meter pct={pct(temp, limit ?? 100)} level={tempLevel(temp, limit) ?? 'plain'} label={limit != null ? `Temperature against ${Math.round(limit)} °C` : 'Temperature'} /></div>}
+      <div class="gauge"><span class="k">Memory</span><span class="v">{memSize(h.mem_total - h.mem_available)} of {memSize(h.mem_total)}</span><Meter pct={mem} level={mem > 90 ? 'warn' : 'plain'} label="Memory" /></div>
       {disk && <div class="gauge"><span class="k">Disk {disk.mount}</span><span class="v">{bytes(disk.used)} of {bytes(disk.size)}</span><Meter pct={pct(disk.used, disk.size)} level={pct(disk.used, disk.size) >= 90 ? 'warn' : 'plain'} label={`Disk ${disk.mount}`} /></div>}
     </section>
   )
@@ -354,18 +365,22 @@ function HowSheet({ snap, now, onClose }: { snap: Snapshot; now: number; onClose
   }, [])
   const svcs = snap.services.filter((x) => x.state !== 'off')
   // 'info' reads as fine everywhere but the health check, where it means a low-priority category is still open
-  const rows: { level: Level; name: string; text: string; href: string; note?: boolean }[] = [
+  const has = parts(snap)
+  const limits = snap.backups.sets.length ? `every set verified within its own limit (${[...new Set(snap.backups.sets.map((b) => b.max_age_h))].join(' or ')} hours)` : 'the last backup run finished fine'
+  const hostParts = [snap.host.temp_limit_c != null ? 'temperature' : '', snap.host.throttled != null ? 'power' : '', 'memory', snap.host.disks.length ? 'disks' : ''].filter(Boolean)
+  const all: ({ level: Level; name: string; text: string; href: string; note?: boolean } | false)[] = [
     { level: servicesLevel(snap.services), name: 'Services', text: `${svcs.filter((x) => x.state === 'up').length} of ${svcs.length} up; any down or degraded counts`, href: '#/services' },
-    { level: snap.backups.level, name: 'Backups', text: `every set verified within its own limit (${[...new Set(snap.backups.sets.map((b) => b.max_age_h))].join(' or ')} hours)`, href: '#/backups' },
-    { level: snap.drill.level, name: 'Restore drill', text: snap.drill.level === 'off' ? 'no drill is set up, so none is expected' : snap.drill.runs[0] ? `the last drill passed and ran within 8 days (${ago(snap.drill.runs[0].end, now)})` : 'no drill has run yet', href: '#/backups' },
-    { level: snap.alerts.level, name: 'Alerts', text: 'no open alert at normal or high priority, and every push delivered', href: '#/history' },
+    snap.backups.level !== 'off' && { level: snap.backups.level, name: 'Backups', text: limits, href: '#/backups' },
+    snap.drill.level !== 'off' && { level: snap.drill.level, name: 'Restore drill', text: snap.drill.runs[0] ? `the last drill passed and ran within 8 days (${ago(snap.drill.runs[0].end, now)})` : 'no drill has run yet', href: '#/backups' },
+    has.alerts && { level: snap.alerts.level, name: 'Alerts', text: 'no open alert at normal or high priority, and every push delivered', href: '#/history' },
     { level: worst(snap.timers.filter((t) => t.highlight).map((t) => t.level)), name: 'Scheduled jobs', text: 'every homelab job enabled and its last run fine', href: '#/jobs' },
-    { level: snap.drift.level === 'info' ? 'ok' : snap.drift.level, name: 'Config drift', text: 'the live files match the repo', href: '#/system' },
-    { level: snap.heartbeat.level, name: 'Heartbeat', text: 'the dead-man switch pinged in the last 30 minutes', href: '#/system' },
-    { level: snap.health.level, note: true, name: 'Daily health check', text: snap.health.level === 'off' ? 'none is set up, so none is expected' : snap.health.level === 'info' ? 'ran in the last 29 hours; only a low-priority category is open' : 'ran in the last 29 hours with no open category', href: '#/system' },
-    { level: snap.host.level, name: 'Host', text: 'temperature, power, memory and disks inside their limits', href: '#/system' },
+    has.drift && { level: snap.drift.level === 'info' ? 'ok' : snap.drift.level, name: 'Config drift', text: 'the live files match the repo', href: '#/system' },
+    has.heartbeat && { level: snap.heartbeat.level, name: 'Heartbeat', text: 'the dead-man switch pinged in the last 30 minutes', href: '#/system' },
+    has.health && { level: snap.health.level, note: true, name: 'Daily health check', text: snap.health.level === 'info' ? 'ran in the last 29 hours; only a low-priority category is open' : 'ran in the last 29 hours with no open category', href: '#/system' },
+    { level: snap.host.level, name: 'Host', text: `${hostParts.slice(0, -1).join(', ')}${hostParts.length > 1 ? ' and ' : ''}${hostParts[hostParts.length - 1]} inside ${hostParts.length > 1 ? 'their limits' : 'its limit'}`, href: '#/system' },
     { level: snap.sources.every((s) => s.ok) ? 'ok' : 'unknown', name: 'What Vesper reads', text: `${snap.sources.filter((s) => s.ok).length} of ${snap.sources.length} sources read on the last pass`, href: '#/system' },
   ]
+  const rows = all.filter((r) => r !== false)
   return (
     <div class="backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="How Vesper decides" tabIndex={-1} ref={box}>

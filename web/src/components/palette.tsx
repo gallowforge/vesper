@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Snapshot } from '../types'
-import { prioLevel } from '../derive'
+import { parts, prioLevel } from '../derive'
 import { Glyph } from './ui'
 import { IconExternal, IconSearch } from './icons'
 import { safeHref } from '../markdown'
@@ -31,7 +31,7 @@ export const PAGES: { id: string; title: string; key: string }[] = [
 
 /** Everything Vesper knows about, as places to jump to. */
 export function paletteItems(s: Snapshot): PaletteItem[] {
-  const out: PaletteItem[] = PAGES.map((p) => ({ id: 'page:' + p.id, group: 'Go to', title: p.title, href: `#/${p.id}`, keys: `G ${p.key}` }))
+  const out: PaletteItem[] = PAGES.filter((p) => p.id !== 'backups' || parts(s).backups).map((p) => ({ id: 'page:' + p.id, group: 'Go to', title: p.title, href: `#/${p.id}`, keys: `G ${p.key}` }))
   for (const sv of s.services) {
     out.push({ id: 'svc:' + sv.id, group: 'Services', title: sv.title, sub: sv.detail || sv.note, href: `#/services/${encodeURIComponent(sv.id)}`, level: sv.level })
     const app = sv.url ? safeHref(sv.url) : null

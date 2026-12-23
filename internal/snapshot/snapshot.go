@@ -96,23 +96,37 @@ type Attention struct {
 }
 
 type Host struct {
-	Name       string     `json:"name"`
-	OS         string     `json:"os,omitempty"`
-	Kernel     string     `json:"kernel,omitempty"`
-	CPUs       int        `json:"cpus"`
-	UptimeS    int64      `json:"uptime_s"`
-	Load       [3]float64 `json:"load"`
-	CPUPct     *float64   `json:"cpu_pct,omitempty"`
-	MemTotal   int64      `json:"mem_total"`
-	MemAvail   int64      `json:"mem_available"`
-	SwapTotal  int64      `json:"swap_total"`
-	SwapFree   int64      `json:"swap_free"`
-	TempC      *float64   `json:"temp_c,omitempty"`
-	Throttled  *string    `json:"throttled,omitempty"` // raw get_throttled value, e.g. 0x0
-	Disks      []Disk     `json:"disks"`
-	WritesGiBd *float64   `json:"writes_gib_day,omitempty"`
-	Level      string     `json:"level"`
-	History    []Sample   `json:"history,omitempty"` // cpu/mem over time
+	Name      string     `json:"name"`
+	OS        string     `json:"os,omitempty"`
+	Kernel    string     `json:"kernel,omitempty"`
+	CPUs      int        `json:"cpus"`
+	UptimeS   int64      `json:"uptime_s"`
+	Load      [3]float64 `json:"load"`
+	CPUPct    *float64   `json:"cpu_pct,omitempty"`
+	MemTotal  int64      `json:"mem_total"`
+	MemAvail  int64      `json:"mem_available"`
+	SwapTotal int64      `json:"swap_total"`
+	SwapFree  int64      `json:"swap_free"`
+	TempC     *float64   `json:"temp_c,omitempty"` // the CPU
+	// TempLimitC is the limit TempC is judged against: the one the config
+	// sets, the one the sensor states, or a Raspberry Pi's firmware limit.
+	// Without one the temperature is shown and not judged.
+	TempLimitC  *float64 `json:"temp_limit_c,omitempty"`
+	TempSensor  string   `json:"temp_sensor,omitempty"` // coretemp, k10temp, cpu_thermal, ...
+	Sensors     []Sensor `json:"sensors,omitempty"`     // other temperatures: the drives
+	Throttled   *string  `json:"throttled,omitempty"`   // raw get_throttled value, e.g. 0x0 (Raspberry Pi)
+	Disks       []Disk   `json:"disks"`
+	WritesGiBd  *float64 `json:"writes_gib_day,omitempty"`
+	WriteDevice string   `json:"write_device,omitempty"`
+	Level       string   `json:"level"`
+	History     []Sample `json:"history,omitempty"` // cpu/mem over time
+}
+
+// Sensor is one temperature besides the CPU's, such as an NVMe drive.
+type Sensor struct {
+	Name   string   `json:"name"`
+	C      float64  `json:"c"`
+	LimitC *float64 `json:"limit_c,omitempty"`
 }
 
 type Sample struct {
@@ -123,6 +137,7 @@ type Sample struct {
 
 type Disk struct {
 	Mount string `json:"mount"`
+	FS    string `json:"fs,omitempty"` // btrfs, ext4, xfs, zfs, ...
 	Size  int64  `json:"size"`
 	Used  int64  `json:"used"`
 }
@@ -173,7 +188,9 @@ type Probe struct {
 }
 
 type Backups struct {
-	Level string      `json:"level"`
+	Level string `json:"level"`
+	// Off is true when no backup status is set up on this host, so none is expected.
+	Off   bool        `json:"off,omitempty"`
 	Sets  []BackupSet `json:"sets"`
 	Runs  []Run       `json:"runs"`
 	Bytes int64       `json:"bytes"` // newest archive of every set, summed
@@ -230,7 +247,9 @@ type DrillResult struct {
 }
 
 type Alerts struct {
-	Level     string     `json:"level"`
+	Level string `json:"level"`
+	// Off is true when no notifier is set up on this host, so no alert history is expected.
+	Off       bool       `json:"off,omitempty"`
 	Open      []Incident `json:"open"`
 	Incidents []Incident `json:"incidents"` // the timeline, newest first
 	Sent24h   int        `json:"sent_24h"`
@@ -266,7 +285,7 @@ type Timer struct {
 type Drift struct {
 	Level       string      `json:"level"`
 	Checked     *time.Time  `json:"checked,omitempty"`
-	Result      string      `json:"result"` // clean, drift, unknown
+	Result      string      `json:"result"` // clean, drift, unknown, or off when no MANIFEST is set up
 	Tracked     int         `json:"tracked"`
 	Files       []DriftFile `json:"files"` // only the ones that differ
 	Uncommitted int         `json:"uncommitted"`

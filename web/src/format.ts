@@ -51,6 +51,15 @@ export function duration(a: string, b: string): string {
   return precise(d)
 }
 
+/** Memory in binary units, as `free -h` counts it and as it is sold: a
+ *  "32 GB" machine reads 31.2 GiB here, where decimal units would say 33.5 GB. */
+export function mem(n: number): string {
+  if (!isFinite(n) || n < 0) return '—'
+  const g = n / 2 ** 30
+  if (g >= 1) return `${g >= 100 ? g.toFixed(0) : g.toFixed(1)} GiB`
+  return `${Math.round(n / 2 ** 20)} MiB`
+}
+
 /** Decimal units, like the CLI and `ls -h --si`. */
 export function bytes(n: number): string {
   if (!isFinite(n) || n < 0) return '—'

@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks'
 import type { ViewProps } from '../app'
 import type { BackupSet, Level, Snapshot } from '../types'
 import { ago, bytes, clock, dateTime, dayLabel, dayWord, duration, inAbout, ms, pct, plural } from '../format'
+import { parts } from '../derive'
 import { Btn, Empty, Figures, Glyph, Meter, NotFound, PageHead, Runs, Section, Seg, Spark, State } from '../components/ui'
 import { IconBack, IconChevron } from '../components/icons'
 
@@ -21,7 +22,7 @@ function nextBackup(snap: Snapshot) {
   return snap.timers.find((t) => /backup\.service$/.test(t.activates) && !/restore|drill/.test(t.activates))
 }
 
-const TYPE: Record<string, string> = { dir: 'Directory', sqlite: 'SQLite', files: 'Files', 'ha-link': 'Home Assistant' }
+const TYPE: Record<string, string> = { dir: 'Directory', sqlite: 'SQLite', files: 'Files', postgres: 'PostgreSQL', 'ha-link': 'Home Assistant' }
 const typeName = (t: string) => TYPE[t] ?? t
 
 export function BackupsView(p: ViewProps) {
@@ -29,6 +30,15 @@ export function BackupsView(p: ViewProps) {
   const [night, setNight] = useState<number | null>(null)
   const [week, setWeek] = useState('0')
   if (route[1]) return <SetDetail {...p} name={route[1]} />
+  if (!parts(snap).backups) {
+    return (
+      <div>
+        <PageHead title="Backups" sub="No backup source is set up on this host." />
+        <Empty left>Vesper shows the backups a tool reports: one status file per set, and the tool's runs in the journal. Name them under <code>[homelab]</code> in <code>vesper.conf</code> and this page fills in.</Empty>
+      </div>
+    )
+  }
+  const hasDrill = snap.drill.level !== 'off'
   const sets = snap.backups.sets
   const bad = sets.filter((b) => b.level !== 'ok')
   const runs = snap.backups.runs.slice(0, 30)
@@ -43,12 +53,14 @@ export function BackupsView(p: ViewProps) {
     <div>
       <PageHead title="Backups" sub={bad.length
         ? <State level="crit">{plural(bad.length, 'set')} not verified in time</State>
-        : <>Every set is written, read back and checked each night. A restore drill proves them once a week.</>} />
+        : <>Every set is written, read back and checked each night.{hasDrill ? ' A restore drill proves them once a week.' : ''}</>} />
       <Figures items={[
         { label: 'Verified in time', value: sets.length - bad.length, unit: `/ ${sets.length}`, caption: bad.length ? bad.map((b) => b.name).join(', ') : 'every set inside its limit', level: lv(snap.backups.level) },
         { label: 'Newest archives', value: bytes(snap.backups.bytes).split(' ')[0], unit: bytes(snap.backups.bytes).split(' ')[1], caption: 'all sets together' },
         { label: 'Last run', value: runs[0] ? clock(runs[0].start) : '—', caption: runs[0] ? `${dayLabel(runs[0].start, now)}, took ${duration(runs[0].start, runs[0].end)}` : 'no run in the journal', level: runs[0]?.result === 'failed' ? 'crit' : undefined },
-        { label: 'Restore drill', value: drill ? drill.passed : '—', unit: drill ? `/ ${drill.passed + drill.failed}` : undefined, caption: drill ? `restored ${ago(drill.end, now)}` : 'none has run yet', level: lv(snap.drill.level) },
+        hasDrill
+          ? { label: 'Restore drill', value: drill ? drill.passed : '—', unit: drill ? `/ ${drill.passed + drill.failed}` : undefined, caption: drill ? `restored ${ago(drill.end, now)}` : 'none has run yet', level: lv(snap.drill.level) }
+          : { label: 'Kept', value: sets.reduce((a, b) => a + b.archives.length, 0), caption: 'archives on disk, all sets' },
       ]} />
 
       <Section title="Sets" aside={nb?.next ? <span class="tnum">next run {clock(nb.next)} · {inAbout(nb.next, now)}</span> : undefined}>
@@ -93,7 +105,7 @@ export function BackupsView(p: ViewProps) {
         </div>
       </Section>
 
-      <Section title="Restore drill" aside={snap.drill.runs.length > 1 && (
+      {hasDrill && <Section title="Restore drill" aside={snap.drill.runs.length > 1 && (
         <Seg label="Drill" value={week} onChange={setWeek} options={snap.drill.runs.slice(0, 5).map((d, i) => [String(i), i === 0 ? 'Latest' : new Date(ms(d.end)).toLocaleDateString([], { day: 'numeric', month: 'short' })] as const)} />
       )}>
         {!dw ? <Empty left>No restore drill in the journal yet. Until one has run, no backup has been proven restorable.</Empty> : (
@@ -112,7 +124,7 @@ export function BackupsView(p: ViewProps) {
             </ul>
           </div>
         )}
-      </Section>
+      </Section>}
     </div>
   )
 }

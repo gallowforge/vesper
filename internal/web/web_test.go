@@ -94,9 +94,9 @@ func newServer(t *testing.T, auth string) (*Server, *Store, string) {
 	os.WriteFile(filepath.Join(dir, "restore.md"), []byte("# Restore\n"), 0o644)
 	os.WriteFile(filepath.Join(filepath.Dir(dir), "secret.md"), []byte("nope"), 0o644)
 	st := NewStore()
-	st.Set([]byte(`{"schema":1,"title":"pi"}`), time.Now())
+	st.Set([]byte(`{"schema":1,"title":"homelab"}`), time.Now())
 	ui := fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>Vesper</title>")}, "assets/app.js": {Data: []byte("1")}, "manifest.webmanifest": {Data: []byte("{}")}, "theme.js": {Data: []byte("0")}}
-	s, err := New(st, Options{Title: "pi", Version: "test", AuthMode: auth, Username: "owner", PasswordHash: testHash, MachineID: "m",
+	s, err := New(st, Options{Title: "homelab", Version: "test", AuthMode: auth, Username: "owner", PasswordHash: testHash, MachineID: "m",
 		RunbookDir: dir, UI: ui, TrustProxy: true})
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestLoginFlow(t *testing.T) {
 		t.Fatalf("cookie flags: %+v", c)
 	}
 	cookie := map[string]string{"Cookie": c[0].Name + "=" + c[0].Value}
-	if r := do(s, "GET", "/api/state", "", cookie); r.Code != 200 || !strings.Contains(r.Body.String(), `"title":"pi"`) {
+	if r := do(s, "GET", "/api/state", "", cookie); r.Code != 200 || !strings.Contains(r.Body.String(), `"title":"homelab"`) {
 		t.Fatalf("state with a session: %d", r.Code)
 	}
 	etag := do(s, "GET", "/api/state", "", cookie).Header().Get("ETag")
@@ -235,10 +235,10 @@ func TestEventsStream(t *testing.T) {
 			}
 		}
 	}
-	if got := readEvent(); !strings.Contains(got, `"title":"pi"`) {
+	if got := readEvent(); !strings.Contains(got, `"title":"homelab"`) {
 		t.Fatalf("first event: %s", got)
 	}
-	st.Set([]byte(`{"schema":1,"title":"pi","generated":"later"}`), time.Now())
+	st.Set([]byte(`{"schema":1,"title":"homelab","generated":"later"}`), time.Now())
 	if got := readEvent(); !strings.Contains(got, `"later"`) {
 		t.Fatalf("update event: %s", got)
 	}

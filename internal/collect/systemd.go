@@ -106,6 +106,9 @@ func unitState(p unitProps, now time.Time) (state, detail string, since time.Tim
 	restarts := ""
 	if n, _ := strconv.Atoi(p["NRestarts"]); n > 0 {
 		restarts = fmt.Sprintf(" · %d restarts", n)
+		if n == 1 {
+			restarts = " · 1 restart"
+		}
 	}
 	switch active {
 	case "active":

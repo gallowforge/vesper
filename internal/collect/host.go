@@ -65,13 +65,11 @@ func (c *Collector) readHost(ctx context.Context, now time.Time) (snapshot.Host,
 		h.Kernel = strings.TrimSpace(string(b))
 	}
 	h.OS = osPretty(filepath.Join(root, "/etc/os-release"))
-	if c.Cfg.Host.TempFile != "" {
-		if b, err := os.ReadFile(filepath.Join(root, c.Cfg.Host.TempFile)); err == nil {
-			if v, err := strconv.ParseFloat(strings.TrimSpace(string(b)), 64); err == nil {
-				t := v / 1000
-				h.TempC = &t
-			}
+	if cpu, drives := c.readTemps(); cpu != nil || len(drives) > 0 {
+		if cpu != nil {
+			h.TempC, h.TempLimitC, h.TempSensor = &cpu.c, cpu.limit, cpu.sensor
 		}
+		h.Sensors = drives
 	}
 	if args := c.Cfg.Host.ThrottleCmd; len(args) > 0 {
 		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -88,17 +86,29 @@ func (c *Collector) readHost(ctx context.Context, now time.Time) (snapshot.Host,
 			errs = append(errs, "throttle_cmd")
 		}
 	}
+	// Two mount points of one filesystem (btrfs subvolumes, a bind mount) are
+	// one disk: the first one listed stands for it.
+	mounts := readMounts(root)
+	seen := map[mountInfo]bool{}
 	for _, m := range c.Cfg.Host.Mounts {
 		var st syscall.Statfs_t
 		if err := syscall.Statfs(filepath.Join(root, m), &st); err != nil {
 			errs = append(errs, "statfs "+m)
 			continue
 		}
+		info, known := mounts[filepath.Clean(m)]
+		if known && strings.HasPrefix(info.source, "/dev/") {
+			if seen[info] {
+				continue
+			}
+			seen[info] = true
+		}
 		size := int64(st.Blocks) * int64(st.Bsize)
 		free := int64(st.Bavail) * int64(st.Bsize)
-		h.Disks = append(h.Disks, snapshot.Disk{Mount: m, Size: size, Used: size - free})
+		h.Disks = append(h.Disks, snapshot.Disk{Mount: m, FS: info.fs, Size: size, Used: size - free})
 	}
 	if dev := c.Cfg.Host.WriteDevice; dev != "" {
+		h.WriteDevice = dev
 		if b, err := os.ReadFile(filepath.Join(root, "/sys/block", dev, "stat")); err == nil {
 			f := strings.Fields(string(b))
 			if len(f) > 6 {
@@ -173,8 +183,8 @@ func procStat(p string) (total, idle uint64, cpus int, err error) {
 					idle += v
 				}
 			}
-		} else if strings.HasPrefix(line, "cpu") {
-			cpus++
+		} else if len(line) > 3 && strings.HasPrefix(line, "cpu") && line[3] >= '0' && line[3] <= '9' {
+			cpus++ // cpu0, cpu1, ...: one line per thread that is online
 		}
 	}
 	return total, idle, cpus, nil

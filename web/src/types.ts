@@ -45,9 +45,15 @@ export interface Host {
   swap_total: number
   swap_free: number
   temp_c?: number
+  /** the limit that reading is judged against; without one it is shown and not judged */
+  temp_limit_c?: number
+  temp_sensor?: string
+  /** drive temperatures (NVMe, SATA), each with the limit the drive states */
+  sensors?: { name: string; c: number; limit_c?: number }[]
   throttled?: string
-  disks: { mount: string; size: number; used: number }[]
+  disks: { mount: string; fs?: string; size: number; used: number }[]
   writes_gib_day?: number
+  write_device?: string
   level: Level
   history?: { t: string; cpu: number; mem: number }[]
 }
@@ -84,6 +90,8 @@ export interface Probe {
 
 export interface Backups {
   level: Level
+  /** no backup source is set up on this host */
+  off?: boolean
   sets: BackupSet[]
   runs: Run[]
   bytes: number
@@ -121,6 +129,8 @@ export interface DrillRun {
 
 export interface Alerts {
   level: Level
+  /** no notifier is set up on this host */
+  off?: boolean
   open: Incident[]
   incidents: Incident[]
   sent_24h: number
@@ -156,7 +166,7 @@ export interface Timer {
 export interface Drift {
   level: Level
   checked?: string
-  result: 'clean' | 'drift' | 'unknown'
+  result: 'clean' | 'drift' | 'unknown' | 'off'
   tracked: number
   files: { path: string; state: string; note?: string }[]
   uncommitted: number

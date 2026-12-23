@@ -17,7 +17,7 @@ func healthy() *Snapshot {
 	temp := 52.0
 	thr := "0x0"
 	return &Snapshot{
-		Schema: Schema, Generated: now, Title: "pi",
+		Schema: Schema, Generated: now, Title: "homelab",
 		Host:     Host{MemTotal: 8e9, MemAvail: 3e9, TempC: &temp, Throttled: &thr, Disks: []Disk{{Mount: "/", Size: 100, Used: 40}}},
 		Services: []Service{{ID: "vault", Title: "Vaultwarden", State: "up"}, {ID: "old-job", Title: "old-job", State: "off"}},
 		Backups: Backups{Sets: []BackupSet{{Name: "vault", MaxAgeH: 48, LastOK: tp(now.Add(-3 * time.Hour)), Bytes: 10}},
@@ -85,13 +85,86 @@ func TestProblemsAreRankedAndLinked(t *testing.T) {
 
 func TestHostThresholds(t *testing.T) {
 	s := healthy()
-	hot, thr := 86.0, "0x50005"
-	s.Host.TempC, s.Host.Throttled = &hot, &thr
+	hot, limit, thr := 86.0, 85.0, "0x50005"
+	s.Host.TempC, s.Host.TempLimitC, s.Host.Throttled = &hot, &limit, &thr
 	s.Host.MemAvail = 3e8
 	s.Host.Disks[0].Used = 92
 	Finalize(s, now)
 	if s.Host.Level != Crit || len(s.Status.Attention) != 4 {
 		t.Fatalf("temp, throttle, memory, disk: %+v", s.Status.Attention)
+	}
+}
+
+// A temperature is judged against the limit stated for that sensor and
+// nothing else. 86 °C is past a Raspberry Pi's limit and well inside a
+// desktop CPU's; the same figure must not read the same on both.
+func TestTemperatureAgainstItsOwnLimit(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	cases := []struct {
+		temp  float64
+		limit *float64
+		want  string
+		words string
+	}{
+		{86, nil, OK, ""},
+		{86, f(100), OK, ""},
+		{95, f(100), Warn, "CPU at 95 °C|Running hot; its limit is 100 °C."},
+		{94.9, f(100), OK, ""},
+		{100, f(100), Crit, "CPU at 100 °C|At its limit of 100 °C."},
+		{80, f(85), Warn, "CPU at 80 °C|Running hot; its limit is 85 °C."},
+		{79, f(85), OK, ""},
+	}
+	for _, tc := range cases {
+		s := healthy()
+		s.Host.TempC, s.Host.TempLimitC = &tc.temp, tc.limit
+		Finalize(s, now)
+		got := ""
+		if len(s.Status.Attention) == 1 {
+			got = s.Status.Attention[0].Title + "|" + s.Status.Attention[0].Detail
+		}
+		if s.Host.Level != tc.want || got != tc.words {
+			t.Errorf("%v against %v: level %s, %q", tc.temp, tc.limit, s.Host.Level, got)
+		}
+	}
+
+	// a drive is judged against the limit it states, and named
+	s := healthy()
+	s.Host.Sensors = []Sensor{{Name: "nvme0", C: 82, LimitC: f(84.85)}, {Name: "sda", C: 70}}
+	Finalize(s, now)
+	if s.Host.Level != Warn || len(s.Status.Attention) != 1 || s.Status.Attention[0].Title != "nvme0 at 82 °C" || s.Status.Attention[0].Ref != "temp-nvme0" {
+		t.Errorf("drive: %s %+v", s.Host.Level, s.Status.Attention)
+	}
+}
+
+// A host with no backup tool, notifier, repo, drill, heartbeat or health
+// checks reads all clear: each is off, and none is a blind spot or an item.
+func TestPartsThatAreNotSetUpAreOff(t *testing.T) {
+	s := &Snapshot{
+		Schema: Schema, Generated: now, Title: "homelab",
+		Host:     Host{MemTotal: 32e9, MemAvail: 20e9, Disks: []Disk{{Mount: "/", FS: "btrfs", Size: 100, Used: 40}}},
+		Services: []Service{{ID: "ssh", Title: "ssh", State: "up"}},
+		Backups:  Backups{Off: true},
+		Alerts:   Alerts{Off: true},
+		Drift:    Drift{Result: "off"},
+		Sources:  []Source{{Name: "host", OK: true, At: now}, {Name: "services", OK: true, At: now}},
+	}
+	Finalize(s, now)
+	if s.Status.Level != OK || s.Status.Headline != "Nothing needs you." || len(s.Status.Blind) != 0 {
+		t.Fatalf("status: %+v", s.Status)
+	}
+	for area, l := range map[string]string{"backups": s.Backups.Level, "drill": s.Drill.Level, "alerts": s.Alerts.Level,
+		"drift": s.Drift.Level, "heartbeat": s.Heartbeat.Level, "health": s.Health.Level} {
+		if l != Off {
+			t.Errorf("%s: %q", area, l)
+		}
+	}
+
+	// off never hides something that is there: a backup run on a host said to
+	// have no backups is still judged
+	s.Backups.Runs = []Run{{Result: "failed", End: now}}
+	Finalize(s, now)
+	if s.Backups.Level == Off {
+		t.Error("a failed backup run must not read off")
 	}
 }
 
@@ -229,7 +302,7 @@ func TestWriteReadAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := Read(p)
-	if err != nil || got.Title != "pi" || got.Status.Level != OK {
+	if err != nil || got.Title != "homelab" || got.Status.Level != OK {
 		t.Fatalf("read back %+v %v", got, err)
 	}
 	s.Schema = 99

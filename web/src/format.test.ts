@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, bytes, dayLabel, dayWord, duration, inAbout, pct, plural, precise, short, until } from './format'
+import { ago, bytes, mem, dayLabel, dayWord, duration, inAbout, pct, plural, precise, short, until } from './format'
 
 const now = Date.parse('2026-03-10T07:42:00Z')
 
@@ -26,6 +26,13 @@ describe('format', () => {
     expect(dayWord('2026-03-10T07:00:00Z', now)).toBe('today')
     expect(dayWord('2026-03-09T07:42:00Z', now)).toBe('yesterday')
     expect(dayWord('2026-03-05T07:42:00Z', now)).toBe(dayLabel('2026-03-05T07:42:00Z', now))
+  })
+  it('writes memory in the binary units it is sold in', () => {
+    expect(mem(32 * 2 ** 30)).toBe('32.0 GiB')
+    expect(mem(33_500_000_000)).toBe('31.2 GiB')
+    expect(mem(512 * 2 ** 30)).toBe('512 GiB')
+    expect(mem(700 * 2 ** 20)).toBe('700 MiB')
+    expect(mem(NaN)).toBe('—')
   })
   it('uses decimal byte units', () => {
     expect(bytes(999)).toBe('999 B')

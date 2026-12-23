@@ -33,7 +33,7 @@ func TestRedacts(t *testing.T) {
 func TestKeepsOrdinaryText(t *testing.T) {
 	for _, s := range []string{
 		"Homelab: storage needs attention",
-		"homelab-backup.service failed on raspberrypi",
+		"homelab-backup.service failed on homelab",
 		"integrity_check ok, ciphers=412 (live now 412)",
 		"Uptime Kuma: Home Assistant is DOWN",
 	} {

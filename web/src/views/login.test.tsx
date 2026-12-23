@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Login } from './login'
 import type { Session } from '../types'
 
-const session: Session = { auth: 'password', authenticated: false, title: 'pi', demo: false, version: 'test' }
+const session: Session = { auth: 'password', authenticated: false, title: 'homelab', demo: false, version: 'test' }
 
 type Call = [string, { body: string }]
 function setup(status: number, body: object = {}) {

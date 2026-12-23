@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'preact/hooks'
 import type { ViewProps } from '../app'
 import type { Incident } from '../types'
-import { alertHistogram, durationWords, events, foldRepeats, prioLevel, type Event, type EventKind } from '../derive'
+import { alertHistogram, durationWords, events, foldRepeats, parts, prioLevel, type Event, type EventKind } from '../derive'
 import { clock, dateTime, dayLabel, ms, plural } from '../format'
 import { Btn, Empty, Figures, Glyph, Hist, NotFound, PageHead, Section, Seg } from '../components/ui'
 import { IconBack, IconChevron } from '../components/icons'
@@ -31,22 +31,29 @@ export function HistoryView(p: ViewProps) {
   const cleared = real.filter((i) => i.resolved).map((i) => ms(i.resolved!) - ms(i.opened)).sort((a, b) => a - b)
   const median = cleared.length ? cleared[Math.floor(cleared.length / 2)] : NaN
   const open = snap.alerts.open.length
+  // the kinds this host can have: a filter for a kind it has none of would only ever be empty
+  const has = parts(snap)
+  const kinds: (readonly [F, string])[] = [['all', 'All'], ...(has.alerts ? [['alerts', 'Alerts'] as const] : []), ...(has.backups ? [['backups', 'Backups'] as const] : []), ['jobs', 'Jobs']]
+  const what = [has.alerts ? 'alerts' : '', has.backups ? 'backup runs' : '', has.backups && snap.drill.level !== 'off' ? 'restore drills' : '', 'failed jobs'].filter(Boolean)
+  const lead = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0]
   return (
     <div>
-      <PageHead title="History" sub="Alerts, backup runs, restore drills and failed jobs, newest first. An alert that fires again and again on one day is folded into one row."
-        aside={<Seg label="Show" value={f} onChange={setF} options={[['all', 'All'], ['alerts', 'Alerts'], ['backups', 'Backups'], ['jobs', 'Jobs']]} />} />
-      <Figures items={[
+      <PageHead title="History" sub={`${lead[0].toUpperCase()}${lead.slice(1)}, newest first.${has.alerts ? ' An alert that fires again and again on one day is folded into one row.' : ''}`}
+        aside={kinds.length > 2 ? <Seg label="Show" value={f} onChange={setF} options={kinds} /> : undefined} />
+      {has.alerts && <Figures items={[
         { label: 'Open now', value: open || 'None', caption: open ? snap.alerts.open[0].title : 'nothing waiting', level: open ? (snap.alerts.level === 'info' ? undefined : snap.alerts.level) : undefined },
         { label: 'Pushes, 24 h', value: snap.alerts.sent_24h, caption: 'sent to your phone' },
         { label: 'Pushes, 7 days', value: snap.alerts.sent_7d, caption: `${plural(real.length, 'alert')} in 30 days` },
         { label: 'Time to all-clear', ...clearTime(median), caption: 'median, cleared alerts' },
-      ]} />
-      <Section title="Alerts per day" aside={<span>the last 30 days</span>}>
-        <div class="panel">
-          <Hist bins={alertHistogram(real, now, 30)} h={56} />
-          <div class="chart-lbl"><span>30 days ago</span><span>today</span></div>
-        </div>
-      </Section>
+      ]} />}
+      {has.alerts && (
+        <Section title="Alerts per day" aside={<span>the last 30 days</span>}>
+          <div class="panel">
+            <Hist bins={alertHistogram(real, now, 30)} h={56} />
+            <div class="chart-lbl"><span>30 days ago</span><span>today</span></div>
+          </div>
+        </Section>
+      )}
       {days.length === 0 && <Empty>Nothing in the last 30 days.</Empty>}
       {days.map((d) => (
         <Section key={d.label} title={d.label} aside={plural(d.items.length, 'event')}>

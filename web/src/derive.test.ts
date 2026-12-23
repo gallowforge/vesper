@@ -68,9 +68,9 @@ describe('derive', () => {
 
 const NOW = Date.parse('2026-03-10T07:42:00Z')
 const base = (): Snapshot => normalizeSnap({
-  schema: 1, generated: '2026-03-10T07:41:58Z', title: 'pi',
+  schema: 1, generated: '2026-03-10T07:41:58Z', title: 'homelab',
   status: { level: 'ok', headline: 'Nothing needs you.', attention: [], blind: [] },
-  host: { name: 'pi', cpus: 4, uptime_s: 1, load: [0, 0, 0], mem_total: 1, mem_available: 1, swap_total: 0, swap_free: 0, disks: [], level: 'ok' },
+  host: { name: 'homelab', cpus: 4, uptime_s: 1, load: [0, 0, 0], mem_total: 1, mem_available: 1, swap_total: 0, swap_free: 0, disks: [], level: 'ok' },
   services: [svc('vault'), { ...svc('ha'), title: 'Home Assistant', url: 'https://ha.example-tailnet.ts.net' }],
   backups: { level: 'ok', bytes: 0, runs: [{ start: '2026-03-10T05:00:00Z', end: '2026-03-10T05:03:00Z', result: 'success', summary: 'ok' }],
     sets: [{ name: 'vault', type: 'sqlite', keep: 14, max_age_h: 48, last_ok: '2026-03-10T05:03:00Z', bytes: 1, archives: [], level: 'ok', detail: '' }] },

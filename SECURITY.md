@@ -13,7 +13,7 @@ on a phone: it can read, and it cannot change anything.
 Both units also use `NoNewPrivileges`, `MemoryDenyWriteExecute`, a
 `@system-service` system-call filter, and the kernel and namespace protections in
 [`deploy/systemd/`](deploy/systemd). CI prints `systemd-analyze security` for
-both on every push (2.4 and 0.5 at the time of 1.1.0).
+both on every push (2.4 and 0.5, lower is tighter).
 
 ## The web side
 
@@ -45,8 +45,9 @@ both on every push (2.4 and 0.5 at the time of 1.1.0).
 - The checklist ticks and the time you last looked live only in the browser's
   `localStorage`; the server stores nothing about you.
 
-Put Vesper behind TLS (see [`deploy/caddy/Caddyfile.example`](deploy/caddy/Caddyfile.example))
-and keep it on your LAN or tailnet. `auth = none` is meant for a proxy that does
+Put Vesper behind TLS and keep it on your LAN or VPN. Any reverse proxy does
+it; [`deploy/caddy/Caddyfile.example`](deploy/caddy/Caddyfile.example) is one
+that is ready to use. `auth = none` is meant for a proxy that does
 its own authentication.
 
 ## Reporting a problem

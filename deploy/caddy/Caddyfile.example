@@ -1,7 +1,12 @@
 # Vesper behind Caddy: TLS here, the dashboard on a unix socket.
 # Caddy forwards X-Forwarded-For/-Proto/-Host, and streams Server-Sent Events
 # without buffering, so nothing else is needed.
-https://homelab.example-tailnet.ts.net:8447 {
+#
+# Caddy is one choice. Any reverse proxy that can reach a unix socket (or a
+# local port, with "listen = 127.0.0.1:8080") and does not buffer responses
+# works the same way, and so does no proxy at all on a network you trust:
+# docs/configuration.md, "In front of Vesper".
+https://homelab.example-tailnet.ts.net:7443 {
 	tls /certs/homelab.example-tailnet.ts.net.crt /certs/homelab.example-tailnet.ts.net.key
 	encode zstd gzip
 	reverse_proxy unix//run/vesper/web.sock
@@ -9,5 +14,5 @@ https://homelab.example-tailnet.ts.net:8447 {
 
 # If Caddy runs in Docker, mount the directory (not the socket file) and publish
 # the port, in its compose file:
-#   ports:   - "8447:8447"
+#   ports:   - "7443:7443"
 #   volumes: - /run/vesper:/run/vesper:ro

@@ -37,12 +37,12 @@ func fixture(t *testing.T) string {
 	write(t, root, "proc/uptime", "4366800.12 1700000.00\n", 0o644)
 	write(t, root, "proc/meminfo", "MemTotal: 8000000 kB\nMemAvailable: 3000000 kB\nSwapTotal: 1000000 kB\nSwapFree: 500000 kB\n", 0o644)
 	write(t, root, "proc/stat", "cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 25 0 25 200 0 0 0 0 0 0\ncpu1 25 0 25 200 0 0 0 0 0 0\n", 0o644)
-	write(t, root, "proc/sys/kernel/osrelease", "6.12.47+rpt-rpi-2712\n", 0o644)
-	write(t, root, "etc/os-release", "PRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\n", 0o644)
+	write(t, root, "proc/sys/kernel/osrelease", "6.12.48+deb13-amd64\n", 0o644)
+	write(t, root, "etc/os-release", "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\n", 0o644)
 	write(t, root, "sys/class/thermal/thermal_zone0/temp", "52900\n", 0o644)
 
 	write(t, root, "etc/homelab/backups.conf", `[defaults]
-base = /home/pi/backups
+base = /srv/backups
 [vaultwarden]
 type = sqlite
 keep = 14
@@ -53,42 +53,42 @@ keep = 7
 max_age_h = 50
 `, 0o644)
 	write(t, root, "var/lib/homelab/backup-status/vaultwarden",
-		fmt.Sprintf("epoch=%d\ntime=x\nfile=/home/pi/backups/vaultwarden/v.tar.gz\nbytes=224853\nmembers=2\nrows_ciphers=412\n", now.Add(-3*time.Hour).Unix()), 0o600)
+		fmt.Sprintf("epoch=%d\ntime=x\nfile=/srv/backups/vaultwarden/v.tar.gz\nbytes=224853\nmembers=2\nrows_ciphers=412\n", now.Add(-3*time.Hour).Unix()), 0o600)
 	write(t, root, "var/lib/homelab/backup-status/homeassistant",
 		fmt.Sprintf("epoch=%d\nbytes=96300000\n", now.Add(-60*time.Hour).Unix()), 0o600)
 	for i := 0; i < 3; i++ {
-		p := fmt.Sprintf("home/pi/backups/vaultwarden/vaultwarden_2026031%d_050002.tar.gz", i)
+		p := fmt.Sprintf("srv/backups/vaultwarden/vaultwarden_2026031%d_050002.tar.gz", i)
 		write(t, root, p, strings.Repeat("x", 100+i), 0o600)
 		ts := now.Add(-time.Duration(3-i) * 24 * time.Hour)
 		os.Chtimes(filepath.Join(root, p), ts, ts)
 	}
-	write(t, root, "home/pi/backups/vaultwarden/.tmp-partial", "x", 0o600)
+	write(t, root, "srv/backups/vaultwarden/.tmp-partial", "x", 0o600)
 
 	write(t, root, "var/lib/homelab/notify/health-storage", fmt.Sprintf("opened=%d\nlast_ok=%d\nlast_try=%d\n", now.Add(-2*time.Hour).Unix(), now.Add(-2*time.Hour).Unix(), now.Add(-2*time.Hour).Unix()), 0o644)
 	write(t, root, "var/lib/homelab/notify/health-reboot", fmt.Sprintf("opened=%d\nlast_ok=%d\nlast_try=0\n", now.Add(-40*24*time.Hour).Unix(), now.Add(-40*24*time.Hour).Unix()), 0o644)
 	write(t, root, "var/lib/homelab/notify/half.tmp.123", "opened=1\n", 0o644)
 	os.MkdirAll(filepath.Join(root, "var/lib/homelab/notify/.locks"), 0o755)
 
-	write(t, root, "home/pi/docker/_host/MANIFEST", `# comment
+	write(t, root, "srv/stack/_host/MANIFEST", `# comment
 etc/fail2ban/jail.local  0644 root root sudo fail2ban-client reload
 etc/sysctl.d/90-homelab.conf 0644 root root sysctl-p
 etc/systemd/system/homelab-backup.timer 0644 root root daemon-reload
 usr/local/bin/missing.sh 0755 root root -
-crontab/pi crontab pi - -
+crontab/root crontab root - -
 ignore etc/homelab/secrets.env
 `, 0o644)
-	write(t, root, "home/pi/docker/_host/etc/fail2ban/jail.local", "[sshd]\nmaxretry = 5\n", 0o644)
+	write(t, root, "srv/stack/_host/etc/fail2ban/jail.local", "[sshd]\nmaxretry = 5\n", 0o644)
 	write(t, root, "etc/fail2ban/jail.local", "[sshd]\nmaxretry = 3\n", 0o644)
-	write(t, root, "home/pi/docker/_host/etc/sysctl.d/90-homelab.conf", "vm.swappiness = 10\n", 0o644)
+	write(t, root, "srv/stack/_host/etc/sysctl.d/90-homelab.conf", "vm.swappiness = 10\n", 0o644)
 	write(t, root, "etc/sysctl.d/90-homelab.conf", "vm.swappiness = 10\n", 0o600)
-	write(t, root, "home/pi/docker/_host/etc/systemd/system/homelab-backup.timer", "[Timer]\n", 0o644)
+	write(t, root, "srv/stack/_host/etc/systemd/system/homelab-backup.timer", "[Timer]\n", 0o644)
 	write(t, root, "etc/systemd/system/homelab-backup.timer", "[Timer]\n", 0o644)
-	write(t, root, "home/pi/docker/_host/usr/local/bin/missing.sh", "#!/bin/sh\n", 0o755)
-	write(t, root, "home/pi/docker/RESTORE.md", "# Restore\n\n## Steps\n", 0o644)
+	write(t, root, "srv/stack/_host/usr/local/bin/missing.sh", "#!/bin/sh\n", 0o755)
+	write(t, root, "srv/stack/RESTORE.md", "# Restore\n\n## Steps\n", 0o644)
 	return root
 }
 
-// fakeCmd answers systemctl and git the way a Pi does.
+// fakeCmd answers systemctl, git and vcgencmd the way the real ones do.
 func fakeCmd(calls *[]string) CmdRunner {
 	return func(_ context.Context, name string, args ...string) ([]byte, error) {
 		*calls = append(*calls, name+" "+strings.Join(args, " "))
@@ -198,14 +198,12 @@ func TestCollectFixture(t *testing.T) {
 	root := fixture(t)
 	cfg, err := config.FromINI(mustINI(t, `
 [vesper]
-title = pi
+title = homelab
 state = /run/vesper/state.json
 [docker]
 enabled = false
-[host]
-throttle_cmd = vcgencmd get_throttled
 [homelab]
-repo = /home/pi/docker
+repo = /srv/stack
 [service:tailscale]
 title = Tailscale
 unit = tailscaled.service
@@ -213,23 +211,26 @@ unit = tailscaled.service
 container = gone
 [runbook:restore]
 title = Restore a backup
-file = /home/pi/docker/RESTORE.md
+file = /srv/stack/RESTORE.md
 match = backups backup-* health-storage
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg.RunbookDir = filepath.Join(t.TempDir(), "runbooks")
+	// New seeds its history from the last snapshot at the state path. On a host
+	// where Vesper already runs that file is real, so the test names its own.
+	cfg.StatePath = filepath.Join(t.TempDir(), "state.json")
 	var calls []string
 	c := New(cfg)
 	c.Root, c.Cmd, c.Journal, c.Now = root, fakeCmd(&calls), fakeJournal, func() time.Time { return now }
 	c.Log = log.New(io.Discard, "", 0)
 	s := c.Collect(context.Background())
 
-	if s.Host.MemTotal != 8000000*1024 || s.Host.CPUs != 2 || s.Host.TempC == nil || *s.Host.TempC != 52.9 || *s.Host.Throttled != "0x0" {
+	if s.Host.MemTotal != 8000000*1024 || s.Host.CPUs != 2 || s.Host.TempC == nil || *s.Host.TempC != 52.9 || s.Host.Throttled != nil {
 		t.Errorf("host: %+v", s.Host)
 	}
-	if s.Host.OS != "Debian GNU/Linux 12 (bookworm)" || s.Host.UptimeS != 4366800 {
+	if s.Host.OS != "Debian GNU/Linux 13 (trixie)" || s.Host.UptimeS != 4366800 {
 		t.Errorf("host facts: %+v", s.Host)
 	}
 

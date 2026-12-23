@@ -1,4 +1,4 @@
-# Vesper collector: reads the homelab's state and writes /run/vesper/state.json.
+# Vesper collector: reads the host's state and writes /run/vesper/state.json.
 # It runs as root because the journal, the Docker socket and the backup status
 # files are root's, but it keeps only the one capability it needs to read
 # them, cannot write outside /run/vesper, and can reach only localhost.
@@ -38,7 +38,10 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
-# vcgencmd (Raspberry Pi throttle flags) needs /dev/vcio; nothing else
+# No device is needed to read sensors, disks or memory: those are files in
+# /proc and /sys. The one exception is a Raspberry Pi with throttle_cmd set:
+# vcgencmd talks to the firmware through /dev/vcio. Elsewhere that device
+# does not exist and the line allows nothing.
 DevicePolicy=closed
 DeviceAllow=/dev/vcio rw
 # probes reach this machine and its container networks, never the internet

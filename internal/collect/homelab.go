@@ -92,7 +92,7 @@ func readKV(p string) (map[string]string, error) {
 // readBackups builds the backup sets: config, last verified status, and the
 // archives still on disk.
 func (c *Collector) readBackups() ([]snapshot.BackupSet, error) {
-	h := c.Cfg.Homelab
+	h := c.slow.homelab
 	conf, err := os.ReadFile(c.path(h.BackupConf))
 	if err != nil {
 		return nil, fmt.Errorf("backup config: %w", err)
@@ -152,7 +152,7 @@ func listArchives(dir string, n int) []snapshot.Archive {
 
 // readNotifyStates lists homelab-notify's open incidents.
 func (c *Collector) readNotifyStates() ([]journal.NotifyState, error) {
-	dir := c.path(c.Cfg.Homelab.NotifyState)
+	dir := c.path(c.slow.homelab.NotifyState)
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -217,7 +217,7 @@ func parseManifest(b []byte) (entries []manifestEntry, ignored []string) {
 // install.sh and daily health check do, plus mode, owner and timer state. It
 // only reads.
 func (c *Collector) readDrift(ctx context.Context, now time.Time) snapshot.Drift {
-	h := c.Cfg.Homelab
+	h := c.slow.homelab
 	d := snapshot.Drift{Result: "unknown", Files: []snapshot.DriftFile{}, Disabled: []string{}}
 	t := now
 	d.Checked = &t

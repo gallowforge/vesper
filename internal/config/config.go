@@ -11,7 +11,7 @@ import (
 )
 
 // Config is everything vesper.conf can set. Zero values are filled with the
-// defaults in Default(), which match the homelab layout this tool was built for.
+// defaults in Default(), which suit any Linux host with systemd.
 type Config struct {
 	Title        string
 	StatePath    string
@@ -41,8 +41,9 @@ type Web struct {
 
 type Host struct {
 	Mounts      []string
-	TempFile    string
-	ThrottleCmd []string
+	TempFile    string   // a file holding millidegrees Celsius; empty finds the CPU's sensor
+	TempLimit   float64  // degrees Celsius; 0 takes the limit the sensor states, if it states one
+	ThrottleCmd []string // e.g. vcgencmd get_throttled on a Raspberry Pi
 	WriteDevice string
 }
 
@@ -69,6 +70,20 @@ type Homelab struct {
 	SelfDisabling    []string // MANIFEST timers allowed to be disabled
 	AlertWindow      time.Duration
 	EventsDays       int
+	// Explicit holds the keys the config file names. A source the file names
+	// is expected, and an error when it cannot be read; one left at its
+	// default is read only where it exists on the host.
+	Explicit map[string]bool
+}
+
+// Named reports whether the config file sets any of the keys itself.
+func (h Homelab) Named(keys ...string) bool {
+	for _, k := range keys {
+		if h.Explicit[k] {
+			return true
+		}
+	}
+	return false
 }
 
 type Timers struct {
@@ -76,6 +91,7 @@ type Timers struct {
 	Highlight   []string
 	History     []string // services whose runs are read from the journal
 	HistoryDays int
+	Explicit    bool // the config file sets history itself
 }
 
 // Service is a [service:<id>] block: a friendly name for a container, a
@@ -103,7 +119,8 @@ type Runbook struct {
 	Match []string
 }
 
-// Default returns the defaults, tuned for a Raspberry Pi homelab.
+// Default returns the defaults. None of them names a user, a board or a
+// home directory, so they are right on any Linux host with systemd.
 func Default() *Config {
 	return &Config{
 		Title:        hostname(),
@@ -121,8 +138,7 @@ func Default() *Config {
 			SessionDays:      365,
 		},
 		Host: Host{
-			Mounts:   []string{"/"},
-			TempFile: "/sys/class/thermal/thermal_zone0/temp",
+			Mounts: []string{"/"},
 		},
 		Docker: Docker{Enabled: true, Socket: "/var/run/docker.sock"},
 		Homelab: Homelab{
@@ -131,16 +147,13 @@ func Default() *Config {
 			BackupStatus:    "/var/lib/homelab/backup-status",
 			NotifyState:     "/var/lib/homelab/notify",
 			MaintenanceFlag: "/run/homelab/maintenance",
-			Repo:            "/home/pi/docker",
 			HealthUnit:      "homelab-health.service",
-			HealthCategories: strings.Fields("backups mirror containers memory storage units reboot tls " +
-				"tailscale dns power homeassistant updates updates-watchtower reminders guards config-drift"),
-			BackupUnit:    "homelab-backup.service",
-			DrillUnit:     "homelab-restore-test.service",
-			HeartbeatUnit: "homelab-heartbeat.service",
-			NotifyTag:     "homelab-notify",
-			AlertWindow:   8 * 24 * time.Hour,
-			EventsDays:    30,
+			BackupUnit:      "homelab-backup.service",
+			DrillUnit:       "homelab-restore-test.service",
+			HeartbeatUnit:   "homelab-heartbeat.service",
+			NotifyTag:       "homelab-notify",
+			AlertWindow:     8 * 24 * time.Hour,
+			EventsDays:      30,
 		},
 		Timers: Timers{
 			Show:        []string{"*"},
@@ -180,7 +193,7 @@ func FromINI(f *File) (*Config, error) {
 		// the section's name before the rename; read the same way
 		"cockpit": set("title state runbook_dir interval slow_interval history"),
 		"web":     set("listen auth username password_hash_file cookie_secure session_days trust_proxy"),
-		"host":    set("mounts temp_file throttle_cmd write_device"),
+		"host":    set("mounts temp_file temp_limit throttle_cmd write_device"),
 		"docker":  set("enabled socket"),
 		"homelab": set("enabled backup_conf backup_status notify_state maintenance_flag repo manifest health_unit " +
 			"health_categories backup_unit drill_unit heartbeat_unit notify_tag info_keys self_disabling alert_window events_days"),
@@ -235,6 +248,13 @@ func FromINI(f *File) (*Config, error) {
 	if s := f.Find("host"); s != nil {
 		c.Host.Mounts = fields(s, "mounts", c.Host.Mounts)
 		c.Host.TempFile = s.Get("temp_file", c.Host.TempFile)
+		if v := s.Get("temp_limit", ""); v != "" {
+			n, err := strconv.ParseFloat(v, 64)
+			if err != nil || n < 1 || n > 150 {
+				bad(s, "temp_limit must be a temperature in degrees Celsius, between 1 and 150")
+			}
+			c.Host.TempLimit = n
+		}
 		c.Host.ThrottleCmd = fields(s, "throttle_cmd", c.Host.ThrottleCmd)
 		c.Host.WriteDevice = s.Get("write_device", c.Host.WriteDevice)
 	}
@@ -244,6 +264,10 @@ func FromINI(f *File) (*Config, error) {
 	}
 	if s := f.Find("homelab"); s != nil {
 		h := &c.Homelab
+		h.Explicit = map[string]bool{}
+		for _, k := range s.Keys() {
+			h.Explicit[k] = true
+		}
 		h.Enabled = boolean(s, "enabled", h.Enabled, bad)
 		h.BackupConf = s.Get("backup_conf", h.BackupConf)
 		h.BackupStatus = s.Get("backup_status", h.BackupStatus)
@@ -262,7 +286,7 @@ func FromINI(f *File) (*Config, error) {
 		h.AlertWindow = dur(s, "alert_window", h.AlertWindow, bad)
 		h.EventsDays = num(s, "events_days", h.EventsDays, bad)
 	}
-	if c.Homelab.Manifest == "" {
+	if c.Homelab.Manifest == "" && c.Homelab.Repo != "" {
 		c.Homelab.Manifest = filepath.Join(c.Homelab.Repo, "_host", "MANIFEST")
 	}
 	if s := f.Find("timers"); s != nil {
@@ -271,6 +295,7 @@ func FromINI(f *File) (*Config, error) {
 		c.Timers.History = fields(s, "history", c.Timers.History)
 		c.Timers.HistoryDays = num(s, "history_days", c.Timers.HistoryDays, bad)
 	}
+	c.Timers.Explicit = len(c.Timers.History) > 0
 	if len(c.Timers.History) == 0 && c.Homelab.Enabled {
 		c.Timers.History = nonEmpty(c.Homelab.BackupUnit, c.Homelab.DrillUnit, c.Homelab.HealthUnit, c.Homelab.HeartbeatUnit)
 	}

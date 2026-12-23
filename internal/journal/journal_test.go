@@ -119,7 +119,7 @@ func notify(at time.Time, msg string) string {
 
 func TestIncidents(t *testing.T) {
 	es := mustParse(t,
-		notify(t0, `sent prio=high key=unit-failed-homelab-backup.service title="homelab-backup.service failed on raspberrypi" http=200 attempts=1`),
+		notify(t0, `sent prio=high key=unit-failed-homelab-backup.service title="homelab-backup.service failed on homelab" http=200 attempts=1`),
 		notify(t0.Add(40*time.Minute), `resolved key=unit-failed-homelab-backup.service prio=default title="homelab-backup.service OK again" http=200 attempts=1`),
 		notify(t0.Add(time.Hour), `sent prio=default key=health-storage title="Homelab: storage needs attention" http=200 attempts=1`),
 		notify(t0.Add(2*time.Hour), `suppressed key=health-storage title="Homelab: storage needs attention" (already sent 60 min ago; repeat every 20h)`),
@@ -143,11 +143,11 @@ func TestIncidents(t *testing.T) {
 		by[i.Key+"|"+i.Title] = i.State
 	}
 	want := map[string]string{
-		"unit-failed-homelab-backup.service|homelab-backup.service failed on raspberrypi": "resolved",
-		"health-storage|Homelab: storage needs attention":                                 "open",
-		"|Caretaker: what I did":                       "sent",
-		"operator-report|Operator: the morning report": "info",
-		"health-reboot|Health: reboot":                 "stale",
+		"unit-failed-homelab-backup.service|homelab-backup.service failed on homelab": "resolved",
+		"health-storage|Homelab: storage needs attention":                             "open",
+		"|Caretaker: what I did":                                                      "sent",
+		"operator-report|Operator: the morning report":                                "info",
+		"health-reboot|Health: reboot":                                                "stale",
 	}
 	for k, v := range want {
 		if by[k] != v {

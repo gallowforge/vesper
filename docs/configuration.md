@@ -6,6 +6,11 @@ changes it). Sections are `[name]` or `[name:id]`, values are `key = value`, and
 number, so a typo never passes silently. Start from
 [`deploy/vesper.conf.example`](../deploy/vesper.conf.example).
 
+Only the `[service:<id>]` blocks need writing. Every other key has a default
+that suits any Linux host with systemd, and none of them names a user, a home
+directory or a board. [What Vesper reads](sources.md) lists every source and
+which of them are optional.
+
 Durations are Go durations (`20s`, `5m`) or days (`8d`). Lists are separated by spaces.
 
 ## `[vesper]`
@@ -35,10 +40,11 @@ Durations are Go durations (`20s`, `5m`) or days (`8d`). Lists are separated by 
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `mounts` | `/` | file systems shown as disk dials |
-| `temp_file` | `/sys/class/thermal/thermal_zone0/temp` | millidegrees Celsius |
-| `throttle_cmd` | none | e.g. `vcgencmd get_throttled` on a Raspberry Pi |
-| `write_device` | none | block device for the writes-per-day figure, e.g. `sda` |
+| `mounts` | `/` | file systems shown as disk dials, e.g. `/ /srv /tank`; two mount points of one device count once |
+| `temp_file` | found by itself | a file of millidegrees Celsius, if the CPU sensor Vesper finds is the wrong one |
+| `temp_limit` | the sensor's own | the limit in °C the CPU temperature is judged against; without any limit it is shown and not judged |
+| `write_device` | none | block device for the writes-per-day figure, e.g. `nvme0n1` or `sda` |
+| `throttle_cmd` | none | a command that prints firmware power and heat flags; on a Raspberry Pi, `vcgencmd get_throttled` |
 
 ## `[docker]`
 
@@ -47,8 +53,13 @@ Vesper only sends `GET` requests: the container list and one inspect per contain
 
 ## `[homelab]`
 
-The backup, drill, alert, drift, heartbeat and health views. Defaults follow
-[gallowforge/homelab](https://github.com/gallowforge/homelab).
+The backup, drill, alert, drift, heartbeat and health views. Each one reads
+plain files or journal lines that a tool of yours writes;
+[What Vesper reads](sources.md) gives the formats.
+
+A view is on when the config names its key, or when its default below exists
+on the host. Otherwise it is off and absent from the page. A key you name is
+expected to be there: if it cannot be read, that is a blind spot, said so.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -57,10 +68,10 @@ The backup, drill, alert, drift, heartbeat and health views. Defaults follow
 | `backup_status` | `/var/lib/homelab/backup-status` | one `key=value` file per verified set (`epoch`, `bytes`, `members`, `rows_*`) |
 | `notify_state` | `/var/lib/homelab/notify` | one file per open incident (`opened`, `last_ok`, `last_try`) |
 | `maintenance_flag` | `/run/homelab/maintenance` | shows a maintenance banner while it exists |
-| `repo` | `/home/pi/docker` | the git repo with `_host/` |
+| `repo` | none | a git repo with the host's files under `_host/`; turns the drift view on |
 | `manifest` | `<repo>/_host/MANIFEST` | `path mode owner group follow-up` per line, `ignore path` lines |
 | `backup_unit`, `drill_unit`, `health_unit`, `heartbeat_unit` | `homelab-backup.service`, `homelab-restore-test.service`, `homelab-health.service`, `homelab-heartbeat.service` | units whose runs are read from the journal |
-| `health_categories` | the 17 categories of `homelab-health.sh` | each lights up while `health-<category>` is open |
+| `health_categories` | none | categories shown green while `health-<category>` is not open, e.g. `disks certificates updates`; an open one always shows |
 | `notify_tag` | `homelab-notify` | the notifier's syslog identifier |
 | `info_keys` | none | glob patterns for routine notes, never counted as open |
 | `self_disabling` | none | MANIFEST timers that may be disabled (they turn themselves off) |
@@ -85,7 +96,7 @@ One row on the Services page. At least one of `container`, `unit` or `probe`.
 | `title`, `note`, `group` | how it is shown; rows are grouped by `group` in file order |
 | `container` | a Docker container name |
 | `unit` | a systemd unit |
-| `probe` | `https://127.0.0.1:8452/alive`, `http://...`, `tcp://host:port` or `dns://server:port/name` |
+| `probe` | `https://127.0.0.1:8222/alive`, `http://...`, `tcp://host:port` or `dns://server:port/name` |
 | `sni` | the TLS name to ask for (and to verify) when the probe uses an address |
 | `expect` | accepted HTTP statuses, default `200-399`; `200-499` means "the proxy and the app answer" |
 | `url` | where the row's Open button goes |
@@ -100,3 +111,23 @@ A probe that fails marks the row down; a certificate with less than 14 days left
 | `title` | shown in the list and on links |
 | `file` or `url` | a local Markdown file (rendered in Vesper) or a link |
 | `match` | glob patterns matched against alert keys, service ids, unit names and areas (`backups`, `drill`, `alerts`, `timers`, `drift`, `heartbeat`, `health`, `host`, `services`); the first runbook that matches wins |
+
+## In front of Vesper
+
+Vesper serves plain HTTP and leaves TLS to whatever is in front of it. Any of
+these works:
+
+- **A reverse proxy on a unix socket.** `listen = systemd` with the shipped
+  `vesper-web.socket` puts the dashboard on `/run/vesper/web.sock`.
+  [`deploy/caddy/Caddyfile.example`](../deploy/caddy/Caddyfile.example) is a
+  ready Caddy site. nginx, Traefik and HAProxy do the same job: proxy to the
+  socket, pass `X-Forwarded-Proto` and `X-Forwarded-For`, and do not buffer
+  the response, because `/api/events` is a long-lived stream.
+- **A reverse proxy on a local port.** `listen = 127.0.0.1:8080` and point the
+  proxy there. Set `trust_proxy = true` so the sign-in limiter sees the real
+  client address.
+- **No proxy.** `listen = 0.0.0.0:8080` on a network you trust, or bound to a
+  VPN address. The password then travels in the clear on that network, which
+  is fine inside a WireGuard or Tailscale tunnel and nowhere else.
+
+If the proxy authenticates people itself, set `auth = none`.
