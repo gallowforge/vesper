@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.0.0 "Any server"
+
+Vesper is no longer tuned for one board. It began on a Raspberry Pi, and its defaults, its temperature marks and its demo all assumed one. From this release it is a dashboard for any Linux server with systemd, and a Raspberry Pi is one supported machine among the others, with its own test.
+
+**Upgrading from 2.x.** A config that names its paths keeps working; a test loads the example config of 2.2.2 and runs it on its own layout. Four defaults changed, which is why this is a major version:
+
+- `[homelab] repo` has no default. It was `/home/pi/docker`. If your config has no `repo =` line and you use the drift view, add the line. With it, nothing changes.
+- The CPU temperature is judged against a stated limit, not against fixed marks. It used to warn at 80 °C and turn critical at 85 °C on every machine, which is right for one board and wrong for most CPUs. Now the limit is `[host] temp_limit`, or the one the sensor reports for itself, or 85 °C on a Raspberry Pi, where the firmware throttles. Within 5 °C of the limit is a warning and at the limit it is critical, so a Raspberry Pi keeps the marks it had. Where no limit is known the temperature is shown and not judged: set `temp_limit` if you want it judged.
+- `[homelab] health_categories` has no built-in list. The old one named the checks of one particular server. To keep a row for each of your health check's categories, name them: `health_categories = backups storage units tls dns updates`, with your own names. Without the line, a category still appears while its `health-<category>` alert is open.
+- A view whose default path does not exist is left out instead of being reported as unreadable. A path you name in the config is still expected: if it cannot be read, Vesper says so and withholds the all-clear.
+
+What changed:
+
+- **Temperatures from any machine.** The CPU sensor is found by itself: `coretemp`, `k10temp` or `zenpower` on x86, the SoC sensor on ARM boards, then the thermal zones. `temp_file` still names one by hand. Drive temperatures are read from `nvme` and `drivetemp` sensors and shown on the System page, each against its own limit where the drive states one. A machine with no sensor, such as most virtual machines, shows no temperature, and that is not an error.
+- **The host, counted right.** The thread count comes from the numbered `cpu` lines only. Disks carry their file system (ext4, xfs, btrfs, zfs and the rest), and two mount points of one device, such as btrfs subvolumes, count as one disk. Memory and swap are shown in binary units, so a machine with 32 GiB reads 32, and the word is "threads", not "cores".
+- **Optional means optional.** Docker, sensors, backups, the restore drill, alerts, drift, the heartbeat and the health checks are each shown when the config names their source or their default exists on the host. A part that is not set up has no panel, no figure and no row in "How Vesper decides", and Backups leaves the navigation when there are no backups to show. A host with only systemd and one `[service:...]` block reports "Nothing needs you".
+- **New key.** `[host] temp_limit`.
+- **A new demo.** `vesper demo`, the live demo and every image now show a made-up x86-64 server: 18 services, 10 backup sets, 24 threads, an NVMe system disk and a ZFS pool. Every name, address and figure in it is invented.
+- **Docs.** [What Vesper reads](docs/sources.md) is new: every file, socket and command, which of them are optional, and the plain formats behind the backup, drill, alert and drift views, so that your own tools can feed them. The README has a Limits section. The example config and the Caddy example name no board, user or home directory, and the docs say that any reverse proxy, or none on a private network, will do.
+- A service's page showed "not reported" for the restarts of a container that had never restarted. It now shows 0.
+- The collector's log line says "1 restart", not "1 restarts".
+- **README images** are straight captures of the running demo, in a night and a day version, and `make shots` takes them again. The staged glass scenes and their renderer are gone.
+- **Checks.** `make verify` runs everything CI runs that needs no root. The end-to-end script refuses to run on a machine where Vesper is installed, because it would replace the running units, and it uses ports of its own. The release workflow runs the tests before it publishes, gives each job only the permissions it needs, and labels the image with its version and revision. The Pages workflow deploys only when the repository's Pages source is GitHub Actions, and says so when it is not.
+- Built with Go 1.27 and Node 26.
+
 ## 2.2.2
 
 One fix, for a browser window that is not full screen.
