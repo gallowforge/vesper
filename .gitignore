@@ -6,4 +6,4 @@
 !/internal/web/ui/dist/.gitkeep
 *.test
 coverage.out
-/docs/readme/src/shots/
+/docs/readme/src/node_modules/

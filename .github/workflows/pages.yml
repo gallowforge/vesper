@@ -21,9 +21,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  # Until Pages is switched on (Settings, Pages, Source: GitHub Actions) there is
+  # nowhere to deploy to. The run then ends here, green, with a note saying so.
+  gate:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.pages.outputs.ready }}
+    steps:
+      - name: is Pages set to deploy from GitHub Actions?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = workflow ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The demo was built by ci but not deployed: GitHub Pages is not set to deploy from GitHub Actions yet."
+          fi
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +51,7 @@ jobs:
           fetch-depth: 0 # with the tags: the demo shows the version of the latest release
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@v7
@@ -50,7 +70,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -6,14 +6,14 @@
 #
 # Every build step runs on the builder's own platform: the UI is plain
 # JavaScript and Go cross-compiles, so the arm64 image needs no emulation.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS ui
+FROM --platform=$BUILDPLATFORM node:26-alpine AS ui
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN mkdir -p ../internal/web/ui/dist && npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS bin
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS bin
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod ./
@@ -25,7 +25,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags 
 
 FROM scratch
 LABEL org.opencontainers.image.source="https://github.com/gallowforge/vesper" \
-      org.opencontainers.image.description="Vesper demo: a read-only homelab dashboard on synthetic data" \
+      org.opencontainers.image.title="Vesper" \
+      org.opencontainers.image.description="Vesper demo: a read-only home server dashboard on synthetic data" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=bin /rootfs/ /
 COPY --from=bin /vesper /vesper

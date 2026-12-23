@@ -19,6 +19,15 @@ ok()  { echo "PASS $1"; pass=$((pass + 1)); }
 bad() { echo "FAIL $1"; fail=$((fail + 1)); }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 
+# The test installs units named like the real ones and removes /run/vesper
+# when it is done. On a host where Vesper is installed that would take the
+# real one down, so it refuses to start there.
+if [ -e /run/vesper ] || [ -n "$(systemctl list-unit-files --no-legend 'vesper-collect.service' 'vesper-web.s*' 2>/dev/null)" ]; then
+  echo "Vesper is installed on this host (its units or /run/vesper exist), and this test would stop it." >&2
+  echo "Run it on a throwaway machine or let CI run it." >&2
+  exit 2
+fi
+
 cleanup() {
   systemctl stop vesper-web.service vesper-web.socket vesper-collect.service 2>/dev/null || true
   rm -f "$U"/vesper-web.service "$U"/vesper-web.socket "$U"/vesper-collect.service
@@ -125,7 +134,7 @@ cat > "$W/Caddyfile" <<'EOF'
 {
 	admin 127.0.0.1:2019
 }
-https://localhost:8447 {
+https://localhost:7443 {
 	tls internal
 	reverse_proxy unix//run/vesper/web.sock
 }
@@ -133,7 +142,7 @@ https://localhost:8447 {
 	respond "ok"
 }
 EOF
-docker run -d --name vesper-e2e-caddy -p 127.0.0.1:18447:8447 -p 127.0.0.1:18080:8080 \
+docker run -d --name vesper-e2e-caddy -p 127.0.0.1:17443:7443 -p 127.0.0.1:18080:8080 \
   -v "$W/Caddyfile:/etc/caddy/Caddyfile:ro" -v /run/vesper:/run/vesper:ro \
   --health-cmd 'wget -qO /dev/null http://127.0.0.1:2019/config/' --health-interval 2s caddy:2 >/dev/null
 docker run --name vesper-e2e-crashy busybox:stable sh -c 'exit 3' >/dev/null 2>&1 || true
@@ -163,6 +172,7 @@ check "collector is running"                    "systemctl is-active --quiet ves
 check "state.json written, schema 2"            "j '.schema == 2 and .title == \"e2e\"'"
 check "collector holds only CAP_DAC_READ_SEARCH"  "[ \"\$(awk '/^CapEff/{print \$2}' /proc/\$(systemctl show -p MainPID --value vesper-collect)/status)\" = 0000000000000004 ]"
 check "host CPU and memory measured"            "j '.host.cpu_pct >= 0 and .host.mem_total > 0'"
+check "disk named with its file system"         "j '.host.disks[0].mount == \"/\" and (.host.disks[0].fs | length) > 0'"
 check "every source read without error"         "j '[.sources[] | select(.ok | not) | .name] == []'"
 echo "== services"
 check "healthy container is up, probe ok"       "j '.services[] | select(.id == \"caddy\") | .state == \"up\" and .probe.ok'"
@@ -200,13 +210,13 @@ alike=no; [ "$bad_pw" = "$bad_user" ] && [ "${bad_pw##* }" = 401 ] && alike=yes
 check "wrong username or password refused alike" "[ $alike = yes ]"
 echo "== through Caddy (TLS, X-Forwarded-*, streaming)"
 C=$(mktemp)
-code=$(curl -sk -c "$C" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"username\":\"e2e-owner\",\"password\":\"$PW\"}" https://localhost:18447/api/login --resolve localhost:18447:127.0.0.1)
+code=$(curl -sk -c "$C" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"username\":\"e2e-owner\",\"password\":\"$PW\"}" https://localhost:17443/api/login --resolve localhost:17443:127.0.0.1)
 check "login through Caddy"                     "[ $code = 204 ]"
 check "session cookie is Secure and HttpOnly"   "grep -q '#HttpOnly_localhost.*TRUE.*vesper_session' $C"
-check "state through Caddy with the cookie"     "curl -sk -b $C --resolve localhost:18447:127.0.0.1 https://localhost:18447/api/state | jq -e '.title == \"e2e\"'"
-ev=$(timeout 6 curl -skN -b "$C" --resolve localhost:18447:127.0.0.1 https://localhost:18447/api/events 2>/dev/null | head -c 200000 | grep -m2 -E '^(event|data):' || true)
+check "state through Caddy with the cookie"     "curl -sk -b $C --resolve localhost:17443:127.0.0.1 https://localhost:17443/api/state | jq -e '.title == \"e2e\"'"
+ev=$(timeout 6 curl -skN -b "$C" --resolve localhost:17443:127.0.0.1 https://localhost:17443/api/events 2>/dev/null | head -c 200000 | grep -m2 -E '^(event|data):' || true)
 if grep -q '^event: snapshot' <<<"$ev" && grep -q '"schema":2' <<<"$ev"; then ok "live stream delivers a snapshot event"; else bad "live stream delivers a snapshot event"; fi
-check "UI served through Caddy"                 "curl -sk --resolve localhost:18447:127.0.0.1 https://localhost:18447/ | grep -q '<title>Vesper</title>'"
+check "UI served through Caddy"                 "curl -sk --resolve localhost:17443:127.0.0.1 https://localhost:17443/ | grep -q '<title>Vesper</title>'"
 rm -f "$C"
 
 echo "== hardening (systemd-analyze security, lower is safer)"
