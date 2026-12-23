@@ -20,7 +20,7 @@ func TestScenarios(t *testing.T) {
 		if s.Status.Level != want {
 			t.Errorf("%s: level %s, want %s (%+v)", scen, s.Status.Level, want, s.Status.Attention)
 		}
-		if s.Schema != snapshot.Schema || !s.Demo || len(s.Services) == 0 || len(s.Backups.Sets) != 9 || len(s.Timers) < 10 {
+		if s.Schema != snapshot.Schema || !s.Demo || len(s.Services) == 0 || len(s.Backups.Sets) != 10 || len(s.Timers) < 10 {
 			t.Errorf("%s: incomplete snapshot", scen)
 		}
 	}
@@ -30,11 +30,11 @@ func TestScenarios(t *testing.T) {
 func TestIncidentFoldsItsAlert(t *testing.T) {
 	s := (&Generator{Scenario: Incident}).Snapshot(clockAt)
 	for _, a := range s.Status.Attention {
-		if a.Area == "alerts" && strings.Contains(a.Title, "Home Assistant") {
-			t.Fatalf("the Kuma alert should fold into the service: %+v", s.Status.Attention)
+		if a.Area == "alerts" && strings.Contains(a.Title, "Immich") {
+			t.Fatalf("the monitor's alert should fold into the service: %+v", s.Status.Attention)
 		}
 	}
-	if s.Status.Attention[0].Ref != "homeassistant" || s.Status.Attention[0].Evidence == "" {
+	if s.Status.Attention[0].Ref != "immich" || s.Status.Attention[0].Evidence == "" {
 		t.Fatalf("first item %+v", s.Status.Attention[0])
 	}
 }
@@ -93,15 +93,15 @@ func TestDayLine(t *testing.T) {
 		t.Fatalf("%s: no service %s", scen, id)
 		return ""
 	}
-	calm := day(Calm, "homeassistant")
+	calm := day(Calm, "immich")
 	// 06:39 to 06:43 straddles a slot boundary, so the blip marks two slots
 	if len(calm) != snapshot.DaySlots || strings.Count(calm, "x") != 2 || calm[len(calm)-1] != 'u' {
 		t.Errorf("calm: one blip an hour ago and up now, got %q", calm[len(calm)-20:])
 	}
-	if inc := day(Incident, "homeassistant"); inc[len(inc)-1] != 'x' {
+	if inc := day(Incident, "immich"); inc[len(inc)-1] != 'x' {
 		t.Errorf("incident: down now, got %q", inc[len(inc)-5:])
 	}
-	if b := day(Blind, "vaultwarden"); b[len(b)-1] != '?' {
+	if b := day(Blind, "nextcloud"); b[len(b)-1] != '?' {
 		t.Errorf("blind: a container is unknown now, got %q", b[len(b)-5:])
 	}
 	if b := day(Blind, "tailscale"); strings.Contains(b, "?") {
@@ -118,5 +118,59 @@ func TestRunbookBody(t *testing.T) {
 	}
 	if _, ok := RunbookBody("no-such-runbook"); ok {
 		t.Error("RunbookBody found a runbook that does not exist")
+	}
+}
+
+// The demo machine is a present-day x86-64 home server, and no part of it
+// describes one board or one person's host: the first thing a visitor sees
+// must be a machine like their own.
+func TestDemoMachineIsAGenericHomeServer(t *testing.T) {
+	for _, scen := range []string{Calm, Attention, Incident, Blind} {
+		s := (&Generator{Scenario: scen}).Snapshot(clockAt)
+		h := s.Host
+		if s.Title != "homelab" || h.CPUs < 16 || h.MemTotal < 32<<30 || !strings.HasSuffix(h.Kernel, "-amd64") {
+			t.Errorf("%s: %q, %d threads, %d bytes, kernel %q", scen, s.Title, h.CPUs, h.MemTotal, h.Kernel)
+		}
+		if h.TempC == nil || h.TempLimitC == nil || h.Throttled != nil || len(h.Sensors) == 0 || len(h.Disks) < 2 || h.Disks[0].FS == "" {
+			t.Errorf("%s: sensors, limit and disks of a server, and no board firmware flags: %+v", scen, h)
+		}
+		if len(s.Services) != 18 {
+			t.Errorf("%s: %d services", scen, len(s.Services))
+		}
+		b, _ := json.Marshal(s)
+		for _, rb := range Runbooks() {
+			body, _ := RunbookBody(rb.ID)
+			b = append(b, rb.Title+body...)
+		}
+		for _, word := range []string{"raspberry", "rpi", "vcgencmd", "/home/", "bookworm"} {
+			if strings.Contains(strings.ToLower(string(b)), word) {
+				t.Errorf("%s: the demo says %q", scen, word)
+			}
+		}
+		if regexp.MustCompile(`\bPi\b`).Match(b) {
+			t.Errorf("%s: the demo names a Pi", scen)
+		}
+	}
+	// calm really is calm on this machine: nothing hot, nothing full
+	if s := (&Generator{Scenario: Calm}).Snapshot(clockAt); s.Host.Level != snapshot.OK || s.Status.Headline != "Nothing needs you." {
+		t.Errorf("calm: %s %q", s.Host.Level, s.Status.Headline)
+	}
+}
+
+// Every link in the demo goes to the placeholder host, and a service with
+// nothing to open (a resolver, a database, a broker) has no link at all.
+func TestDemoLinks(t *testing.T) {
+	for _, sv := range (&Generator{}).Snapshot(clockAt).Services {
+		switch {
+		case sv.URL == "":
+			if sv.Probe != nil && strings.HasPrefix(sv.Probe.Target, "https://") {
+				t.Errorf("%s answers HTTPS and has no link", sv.ID)
+			}
+		case !strings.HasPrefix(sv.URL, "https://homelab.example-tailnet.ts.net"):
+			t.Errorf("%s links to %s", sv.ID, sv.URL)
+		}
+		if p := sv.Probe; p != nil && !strings.HasPrefix(p.Target, "https://") && (p.Code != 0 || p.CertDays != nil) {
+			t.Errorf("%s: a %s probe has no HTTP status or certificate", sv.ID, p.Target)
+		}
 	}
 }

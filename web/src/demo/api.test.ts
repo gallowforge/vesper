@@ -18,7 +18,7 @@ async function page(url = '/', withEngine = true) {
   const fake: Engine = {
     snapshot: (scenario, ms) => {
       asked.push([scenario, ms])
-      return JSON.stringify({ title: 'raspberrypi', demo: true, generated: new Date(ms).toISOString(), scenario })
+      return JSON.stringify({ title: 'homelab', demo: true, generated: new Date(ms).toISOString(), scenario })
     },
     runbook: (id) => (id === 'restore-a-backup' ? '# Restore a backup' : null),
   }
@@ -41,8 +41,8 @@ describe('the demo in place of the server', () => {
 
   it('opens signed in, as demo data, on the state now', async () => {
     const { api } = await page()
-    expect(await api.getSession()).toMatchObject({ auth: 'none', authenticated: true, demo: true, title: 'raspberrypi' })
-    expect(api.readCachedSnap()).toMatchObject({ title: 'raspberrypi', demo: true })
+    expect(await api.getSession()).toMatchObject({ auth: 'none', authenticated: true, demo: true, title: 'homelab' })
+    expect(api.readCachedSnap()).toMatchObject({ title: 'homelab', demo: true })
     expect((await page('/', false)).api.readCachedSnap()).toBeNull()
   })
 

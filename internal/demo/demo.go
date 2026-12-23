@@ -1,6 +1,8 @@
-// Package demo generates a synthetic but realistic homelab snapshot, so the
-// dashboard can be tried, tested and photographed without a real server. Every
-// name and number here is made up; the shapes match what the collector emits.
+// Package demo generates a synthetic but realistic home server snapshot, so
+// the dashboard can be tried, tested and photographed without a real one. The
+// machine is an x86-64 box of the kind people build for the job: 24 threads,
+// 64 GB of memory, an NVMe system disk and a ZFS pool, 18 services. Every name
+// and number here is made up; the shapes match what the collector emits.
 package demo
 
 import (
@@ -8,6 +10,7 @@ import (
 	"hash/fnv"
 	"math"
 	"math/rand/v2"
+	"strings"
 	"time"
 
 	"github.com/gallowforge/vesper/internal/snapshot"
@@ -32,7 +35,7 @@ func (g *Generator) title() string {
 	if g.Title != "" {
 		return g.Title
 	}
-	return "raspberrypi"
+	return "homelab"
 }
 
 type svcDef struct {
@@ -41,19 +44,32 @@ type svcDef struct {
 	ms                                               float64
 }
 
+// host is the name the demo's links go to.
+const host = "homelab.example-tailnet.ts.net"
+
+// down is the service the incident scenario takes down, and the one that
+// blipped an hour ago in every scenario.
+const down = "immich"
+
 var services = []svcDef{
-	{"adguard", "AdGuard Home", "DNS for every device", "Network", "container", "adguard/adguardhome:v0.107", "", "dns 127.0.0.1:53", 53, 1.4},
-	{"caddy", "Caddy", "the TLS front door", "Network", "container", "caddy:2", "", "https://127.0.0.1:8443", 8443, 6.8},
+	{"blocky", "Blocky", "DNS for every device", "Network", "container", "spx01/blocky:v0.26", "", "dns 127.0.0.1:53", 0, 0.9},
+	{"traefik", "Traefik", "the TLS front door", "Network", "container", "traefik:v3.3", "", "https://127.0.0.1:443", 443, 3.1},
 	{"tailscale", "Tailscale", "access from away", "Network", "unit", "", "tailscaled.service", "", 0, 0},
-	{"vaultwarden", "Vaultwarden", "passwords", "Apps", "container", "vaultwarden/server:1.34", "", "https://127.0.0.1:8452", 8452, 9.2},
-	{"homeassistant", "Home Assistant", "smart home", "Apps", "container", "ghcr.io/home-assistant/home-assistant:2026.3", "", "https://127.0.0.1:8443", 8443, 24.5},
-	{"couchdb", "CouchDB", "notes sync", "Apps", "container", "couchdb:3", "", "https://127.0.0.1:8450", 8450, 11.3},
-	{"syncthing", "Syncthing", "file replication", "Apps", "container", "syncthing/syncthing:1.30", "", "https://127.0.0.1:8453", 8453, 14.1},
-	{"uptime-kuma", "Uptime Kuma", "endpoint monitors", "Operations", "container", "louislam/uptime-kuma:2", "", "https://127.0.0.1:8446", 8446, 18.7},
-	{"dockge", "Dockge", "compose stacks", "Operations", "container", "louislam/dockge:1", "", "", 0, 0},
-	{"watchtower", "Watchtower", "tiered updates", "Operations", "container", "containrrr/watchtower:1.7", "", "", 0, 0},
+	{"nextcloud", "Nextcloud", "files and calendars", "Apps", "container", "nextcloud:31-apache", "", "https://127.0.0.1:9443", 9443, 21.4},
+	{"immich", "Immich", "photos", "Apps", "container", "ghcr.io/immich-app/immich-server:v1.131", "", "https://127.0.0.1:2283", 2283, 8.6},
+	{"jellyfin", "Jellyfin", "films and music", "Apps", "container", "jellyfin/jellyfin:10.10", "", "https://127.0.0.1:8920", 8920, 5.2},
+	{"paperless", "Paperless-ngx", "scanned documents", "Apps", "container", "ghcr.io/paperless-ngx/paperless-ngx:2.14", "", "https://127.0.0.1:8010", 8010, 12.7},
+	{"forgejo", "Forgejo", "git hosting", "Apps", "container", "codeberg.org/forgejo/forgejo:10", "", "https://127.0.0.1:3000", 3000, 4.4},
+	{"postgres", "PostgreSQL", "the apps' database", "Apps", "container", "postgres:17", "", "tcp 127.0.0.1:5432", 0, 0.3},
+	{"frigate", "Frigate", "cameras", "Home", "container", "ghcr.io/blakeblackshear/frigate:0.15", "", "https://127.0.0.1:8971", 8971, 7.9},
+	{"zigbee2mqtt", "Zigbee2MQTT", "sensors and switches", "Home", "container", "koenkk/zigbee2mqtt:2.1", "", "", 0, 0},
+	{"mosquitto", "Mosquitto", "MQTT broker", "Home", "container", "eclipse-mosquitto:2", "", "tcp 127.0.0.1:8883", 0, 0.2},
+	{"gatus", "Gatus", "endpoint monitors", "Operations", "container", "twinproduction/gatus:v5", "", "https://127.0.0.1:8084", 8084, 2.6},
+	{"grafana", "Grafana", "dashboards", "Operations", "container", "grafana/grafana:11.5", "", "https://127.0.0.1:3030", 3030, 6.3},
+	{"diun", "Diun", "image update notices", "Operations", "container", "crazymax/diun:4", "", "", 0, 0},
 	{"docker", "Docker Engine", "container runtime", "Host", "unit", "", "docker.service", "", 0, 0},
-	{"operator", "AI operator", "on-call agent session", "Host", "unit", "", "operator.service", "", 0, 0},
+	{"ssh", "OpenSSH", "remote shell", "Host", "unit", "", "ssh.service", "", 0, 0},
+	{"smartd", "smartd", "drive health", "Host", "unit", "", "smartd.service", "", 0, 0},
 }
 
 type setDef struct {
@@ -66,15 +82,16 @@ type setDef struct {
 }
 
 var sets = []setDef{
-	{"adguard", "dir", 14, 48, 412_000, map[string]int{"members": 3}, 0.001},
-	{"couchdb", "dir", 14, 48, 38_400_000, map[string]int{"members": 9}, 0.004},
-	{"kuma", "sqlite", 7, 48, 23_700_000, map[string]int{"rows_monitor": 13, "members": 1}, 0.006},
-	{"vaultwarden", "sqlite", 14, 48, 224_800, map[string]int{"rows_ciphers": 412, "members": 2}, 0.0008},
-	{"dockge", "sqlite", 14, 48, 61_400, map[string]int{"rows_user": 1, "members": 1}, 0},
-	{"syncthing", "dir", 14, 48, 4_100, map[string]int{"members": 3}, 0},
-	{"homeassistant", "ha-link", 7, 50, 96_300_000, nil, 0.009},
-	{"platform", "files", 30, 48, 2_180_000, map[string]int{"members": 94}, 0.002},
-	{"secrets", "files", 14, 48, 9_200, map[string]int{"members": 6}, 0},
+	{"postgres", "postgres", 14, 26, 1_840_000_000, map[string]int{"rows_tables": 214, "members": 4}, 0.004},
+	{"nextcloud", "dir", 14, 48, 96_300_000, map[string]int{"members": 37}, 0.002},
+	{"immich", "dir", 7, 48, 412_000_000, map[string]int{"members": 12}, 0.009},
+	{"paperless", "dir", 14, 48, 2_310_000_000, map[string]int{"rows_documents": 2316, "members": 5}, 0.006},
+	{"forgejo", "dir", 14, 48, 688_000_000, map[string]int{"rows_repository": 37, "members": 3}, 0.003},
+	{"jellyfin", "sqlite", 7, 48, 318_000_000, map[string]int{"rows_items": 6140, "members": 2}, 0.001},
+	{"frigate", "sqlite", 7, 48, 88_400_000, map[string]int{"rows_event": 1904, "members": 2}, 0.005},
+	{"zigbee2mqtt", "files", 30, 48, 96_200, map[string]int{"members": 4}, 0},
+	{"platform", "files", 30, 48, 2_740_000, map[string]int{"members": 118}, 0.002},
+	{"secrets", "files", 14, 48, 11_600, map[string]int{"members": 8}, 0},
 }
 
 // Snapshot returns the state of the synthetic homelab at now.
@@ -118,24 +135,32 @@ func jitter(now time.Time, key string) float64 {
 }
 
 func (g *Generator) host(now time.Time, r *rand.Rand) snapshot.Host {
-	cpu := 4 + 9*wave(now, 300, 0) + 6*jitter(now, "cpu")
-	temp := 49 + 5*wave(now, 600, 1) + jitter(now, "temp")
-	thr := "0x0"
-	writes := 6.4
+	cpu := 3 + 6*wave(now, 300, 0) + 4*jitter(now, "cpu")
+	temp := 41 + 4*wave(now, 600, 1) + jitter(now, "temp")
+	limit, driveLimit := 100.0, 84.8
+	writes := 41.3
 	h := snapshot.Host{
-		Name: g.title(), OS: "Debian GNU/Linux 12 (bookworm)", Kernel: "6.12.47+rpt-rpi-2712", CPUs: 4,
-		UptimeS:  int64(50*86400 + 12*3600 + now.Unix()%3600),
-		Load:     [3]float64{0.12 + 0.3*wave(now, 240, 0), 0.18, 0.16},
+		Name: g.title(), OS: "Debian GNU/Linux 13 (trixie)", Kernel: "6.12.48+deb13-amd64", CPUs: 24,
+		UptimeS:  int64(38*86400 + 9*3600 + now.Unix()%3600),
+		Load:     [3]float64{0.62 + 0.9*wave(now, 240, 0), 0.81, 0.74},
 		CPUPct:   &cpu,
-		MemTotal: 8_455_000_000, MemAvail: int64(3_300_000_000 + 250_000_000*wave(now, 900, 2)),
-		SwapTotal: 1_610_000_000, SwapFree: 1_150_000_000,
-		TempC: &temp, Throttled: &thr, WritesGiBd: &writes,
-		Disks: []snapshot.Disk{{Mount: "/", Size: 62_400_000_000, Used: 21_900_000_000}},
+		MemTotal: 67_320_000_000, MemAvail: int64(46_900_000_000 + 900_000_000*wave(now, 900, 2)),
+		SwapTotal: 8_589_934_592, SwapFree: 8_310_000_000,
+		TempC: &temp, TempLimitC: &limit, TempSensor: "coretemp",
+		Sensors: []snapshot.Sensor{
+			{Name: "nvme0", C: 38.9 + math.Round(10*wave(now, 1200, 0))/10, LimitC: &driveLimit},
+			{Name: "sda", C: 33}, {Name: "sdb", C: 34}, {Name: "sdc", C: 33}, {Name: "sdd", C: 35},
+		},
+		WritesGiBd: &writes, WriteDevice: "nvme0n1",
+		Disks: []snapshot.Disk{
+			{Mount: "/", FS: "btrfs", Size: 1_000_204_886_016, Used: 214_600_000_000},
+			{Mount: "/tank", FS: "zfs", Size: 23_600_000_000_000, Used: 9_870_000_000_000},
+		},
 	}
 	for i := 89; i >= 0; i-- {
 		t := now.Add(-time.Duration(i) * 20 * time.Second)
-		c := 4 + 9*wave(t, 300, 0) + 6*r.Float64()
-		m := 59 + 3*wave(t, 900, 2+math.Pi) + r.Float64()
+		c := 3 + 6*wave(t, 300, 0) + 4*r.Float64()
+		m := 29 + 1.3*wave(t, 900, 2+math.Pi) + 0.3*r.Float64()
 		h.History = append(h.History, snapshot.Sample{T: t, CPU: math.Round(c*10) / 10, Mem: math.Round(m*10) / 10})
 	}
 	return h
@@ -145,7 +170,7 @@ func (g *Generator) services(now time.Time, r *rand.Rand) []snapshot.Service {
 	var out []snapshot.Service
 	for i, d := range services {
 		up := time.Duration(2+i*3)*24*time.Hour + time.Duration(i*37)*time.Minute
-		if d.id == "adguard" {
+		if d.id == "blocky" {
 			up = 21 * time.Hour
 		}
 		since := now.Add(-up)
@@ -156,24 +181,23 @@ func (g *Generator) services(now time.Time, r *rand.Rand) []snapshot.Service {
 		} else {
 			sv.Detail = "running · up " + snapshot.Ago(up)
 		}
-		if d.port > 0 {
-			sv.URL = fmt.Sprintf("https://raspberrypi.example-tailnet.ts.net:%d", d.port)
-			if d.port == 53 {
-				sv.URL = ""
-			}
+		switch d.port {
+		case 0: // nothing to open: a resolver, a database, a broker
+		case 443:
+			sv.URL = "https://" + host
+		default:
+			sv.URL = fmt.Sprintf("https://%s:%d", host, d.port)
 		}
 		beats := make([]byte, 90)
 		for j := range beats {
 			beats[j] = 'u'
 		}
-		if d.id == "homeassistant" { // a short blip an hour ago, already over
+		if d.id == down { // a short blip an hour ago, already over
 			beats[60], beats[61] = 'd', 'x'
 		}
 		if d.probe != "" {
 			p := &snapshot.Probe{Target: d.probe, OK: true}
-			if d.probe[:3] == "dns" {
-				p.Target = "dns 127.0.0.1:53"
-			} else {
+			if strings.HasPrefix(d.probe, "https://") { // a DNS or TCP probe has no status and no certificate
 				p.Code = 200
 				days := 58
 				p.CertDays = &days
@@ -187,21 +211,25 @@ func (g *Generator) services(now time.Time, r *rand.Rand) []snapshot.Service {
 			}
 			p.LatencyMS = math.Round(d.ms*(0.85+0.4*jitter(now, d.id))*10) / 10
 			p.Latencies[89] = p.LatencyMS
-			if d.id == "homeassistant" {
+			if d.id == down {
 				p.Latencies[61] = -1
 			}
 			sv.Probe = p
-			sv.Detail += fmt.Sprintf(" · %.0f ms", p.LatencyMS)
+			if p.LatencyMS < 1 {
+				sv.Detail += fmt.Sprintf(" · %.1f ms", p.LatencyMS)
+			} else {
+				sv.Detail += fmt.Sprintf(" · %.0f ms", p.LatencyMS)
+			}
 		}
-		if g.Scenario == Incident && d.id == "homeassistant" {
-			down := now.Add(-4 * time.Minute)
-			sv.State, sv.Since = "down", &down
-			sv.Detail = "unhealthy · 4 failed checks · https://127.0.0.1:8443 timeout"
+		if g.Scenario == Incident && d.id == down {
+			since := now.Add(-4 * time.Minute)
+			sv.State, sv.Since = "down", &since
+			sv.Detail = "unhealthy · 4 failed checks · " + d.probe + " timeout"
 			for j := 84; j < 90; j++ {
 				beats[j] = 'x'
 			}
 			if sv.Probe != nil {
-				sv.Probe.OK, sv.Probe.Error = false, "timeout"
+				sv.Probe.OK, sv.Probe.Code, sv.Probe.Error = false, 0, "timeout" // nothing answered, so there is no status
 				for j := 84; j < 90; j++ {
 					sv.Probe.Latencies[j] = -1
 				}
@@ -221,15 +249,15 @@ func (g *Generator) services(now time.Time, r *rand.Rand) []snapshot.Service {
 }
 
 // dayLine draws the demo's last 24 hours: up throughout, apart from what the
-// scenario tells. Home Assistant's blip an hour ago matches the resolved
-// Uptime Kuma alert; the outage and the blind spot run up to now.
+// scenario tells. Immich's blip an hour ago matches the resolved alert from
+// the monitor; the outage and the blind spot run up to now.
 func (g *Generator) dayLine(now time.Time, d svcDef) string {
 	type span struct {
 		from, to time.Duration // how long ago it started and ended
 		ch       byte
 	}
 	var spans []span
-	if d.id == "homeassistant" {
+	if d.id == down {
 		spans = append(spans, span{63 * time.Minute, 59 * time.Minute, 'x'})
 		if g.Scenario == Incident {
 			spans = append(spans, span{4 * time.Minute, 0, 'x'})
@@ -277,7 +305,7 @@ func (g *Generator) backups(now time.Time, r *rand.Rand) snapshot.Backups {
 		size := float64(d.bytes)
 		for i := 0; i < d.keep; i++ {
 			t := at(now, off+i, 5, 0, 2+r.IntN(40))
-			if d.name == "homeassistant" {
+			if d.name == "postgres" { // dumped by its own job, a little before the rest
 				t = at(now, off+i, 4, 48+r.IntN(8), r.IntN(60))
 			}
 			v := size * (1 - d.growth*float64(i)) * (1 + 0.01*(r.Float64()-0.5))
@@ -285,7 +313,7 @@ func (g *Generator) backups(now time.Time, r *rand.Rand) snapshot.Backups {
 		}
 		bs.Bytes = bs.Archives[0].Bytes
 		ok := bs.Archives[0].Time
-		if d.name != "homeassistant" {
+		if d.name != "postgres" {
 			ok = last.Add(time.Duration(20+len(d.name)*3) * time.Second)
 		}
 		bs.LastOK = &ok
@@ -295,10 +323,10 @@ func (g *Generator) backups(now time.Time, r *rand.Rand) snapshot.Backups {
 		start := at(now, off+i, 5, 0, 1)
 		dur := time.Duration(140+r.IntN(30)) * time.Second
 		run := snapshot.Run{Unit: "homelab-backup.service", Start: start, End: start.Add(dur), Result: "success",
-			Summary: "9 of 9 sets written, verified and pruned"}
+			Summary: "10 of 10 sets written, verified and pruned"}
 		if i == 9 {
 			run.Result = "failed"
-			run.Summary = "[vaultwarden] required file is missing: rsa_key.pem - nothing pruned"
+			run.Summary = "[forgejo] required file is missing: app.ini - nothing pruned"
 		}
 		b.Runs = append(b.Runs, run)
 	}
@@ -306,15 +334,16 @@ func (g *Generator) backups(now time.Time, r *rand.Rand) snapshot.Backups {
 }
 
 var drillDetails = [][2]string{
-	{"adguard", "AdGuardHome.yaml present with http/dns sections, no .bak copies"},
-	{"couchdb", "8 .couch files (live 8), docker.ini present"},
-	{"kuma", "integrity_check ok, monitor=13 (live now 13)"},
-	{"vaultwarden", "integrity_check ok, ciphers=412 (live now 412), rsa_key.pem present and identical to live"},
-	{"dockge", "integrity_check ok, user=1 (live now 1)"},
-	{"syncthing", "key.pem + parseable cert.pem + config.xml, no index/lock"},
-	{"homeassistant", "tar opens, backup.json readable, protected=True, mode 600"},
-	{"platform", "bundle clones (94 files, HEAD = live), crontabs + backups.conf present, 33 units"},
-	{"secrets", "6 files, all identical to live (contents not shown)"},
+	{"postgres", "pg_restore lists 214 tables in 4 databases, row counts match live"},
+	{"nextcloud", "config.php parses, 3 users (live 3), 37 app folders present"},
+	{"immich", "database dump restores, assets=41870 (live now 41912)"},
+	{"paperless", "manifest.json readable, documents=2316 (live now 2316)"},
+	{"forgejo", "dump opens, repository=37 (live now 37), app.ini present"},
+	{"jellyfin", "integrity_check ok, library.db and jellyfin.db open, items=6140"},
+	{"frigate", "integrity_check ok, config.yml parses, 6 cameras"},
+	{"zigbee2mqtt", "configuration.yaml + coordinator_backup.json, 43 devices (live 43)"},
+	{"platform", "bundle clones (118 files, HEAD = live), backups.conf present, 41 units"},
+	{"secrets", "8 files, all identical to live (contents not shown)"},
 }
 
 func (g *Generator) drill(now time.Time) snapshot.Drill {
@@ -339,25 +368,25 @@ func (g *Generator) drill(now time.Time) snapshot.Drill {
 func (g *Generator) alerts(now time.Time) snapshot.Alerts {
 	res := func(t time.Time) *time.Time { return &t }
 	in := []snapshot.Incident{
-		{Key: "operator-report", Title: "Operator: the morning report", Prio: "low", Opened: at(now, 0, 8, 14, 0), Sends: 1, State: "info"},
+		{Key: "report-daily", Title: "Daily report: 18 services up, nothing changed", Prio: "low", Opened: at(now, 0, 8, 14, 0), Sends: 1, State: "info"},
 		{Key: "health-storage", Title: "Homelab: storage needs attention", Prio: "default", Opened: at(now, 3, 7, 30, 41),
 			Resolved: res(at(now, 2, 7, 30, 38)), Sends: 1, State: "resolved"},
-		{Key: "kuma-down", Title: "Uptime Kuma: Home Assistant is DOWN", Prio: "high", Opened: now.Add(-63 * time.Minute),
+		{Key: "gatus-immich", Title: "Gatus: Immich is DOWN", Prio: "high", Opened: now.Add(-63 * time.Minute),
 			Resolved: res(now.Add(-59 * time.Minute)), Sends: 1, State: "resolved"},
 		{Key: "health-tls", Title: "Homelab: tls needs attention", Prio: "default", Opened: at(now, 6, 7, 30, 40),
 			Resolved: res(at(now, 5, 4, 0, 12)), Sends: 1, State: "resolved"},
-		{Key: "unit-failed-homelab-backup.service", Title: "homelab-backup.service failed on raspberrypi", Prio: "high",
+		{Key: "unit-failed-homelab-backup.service", Title: "homelab-backup.service failed on homelab", Prio: "high",
 			Opened: at(now, 9, 5, 2, 31), Resolved: res(at(now, 9, 5, 43, 2)), Sends: 1, State: "resolved"},
 		{Key: "health-updates", Title: "Homelab: updates needs attention", Prio: "low", Opened: at(now, 12, 7, 30, 44),
 			Resolved: res(at(now, 10, 7, 30, 39)), Sends: 1, Suppressed: 1, State: "resolved"},
-		{Key: "netprobe-isp", Title: "Network: international packet loss 18%", Prio: "low", Opened: at(now, 13, 21, 4, 0),
+		{Key: "netprobe-loss", Title: "Network: packet loss 18% to far targets", Prio: "low", Opened: at(now, 13, 21, 4, 0),
 			Resolved: res(at(now, 13, 22, 31, 0)), Sends: 1, State: "resolved"},
 		{Key: "health-memory", Title: "Homelab: memory needs attention", Prio: "default", Opened: at(now, 17, 7, 30, 42),
 			Resolved: res(at(now, 16, 7, 30, 40)), Sends: 1, State: "resolved"},
 	}
 	for d := 1; d < 14; d++ {
 		if d%3 == 0 {
-			in = append(in, snapshot.Incident{Key: "operator-report", Title: "Operator: the morning report", Prio: "low",
+			in = append(in, snapshot.Incident{Key: "report-daily", Title: "Daily report: 18 services up, nothing changed", Prio: "low",
 				Opened: at(now, d, 8, 12, 0), Resolved: res(at(now, d, 8, 12, 0)), Sends: 1, State: "info"})
 		}
 	}
@@ -366,7 +395,7 @@ func (g *Generator) alerts(now time.Time) snapshot.Alerts {
 			Opened: at(now, 0, 7, 30, 44), Sends: 1, State: "open"})
 	}
 	if g.Scenario == Incident {
-		in = append(in, snapshot.Incident{Key: "kuma-down-2", Title: "Uptime Kuma: Home Assistant is DOWN", Prio: "urgent",
+		in = append(in, snapshot.Incident{Key: "gatus-immich-api", Title: "Gatus: Immich is DOWN", Prio: "urgent",
 			Opened: now.Add(-2 * time.Minute), Sends: 1, State: "open"})
 	}
 	sortIncidents(in)
@@ -403,15 +432,14 @@ type timerDef struct {
 
 var timers = []timerDef{
 	{"homelab-netprobe.timer", "Network probe: loss and latency to near and far targets", time.Minute, 0, 0, -1, true},
-	{"kuma-wake.timer", "Wake the operator when Uptime Kuma marks a monitor down", time.Minute, 0, 0, -1, true},
-	{"homelab-heartbeat.timer", "Dead-man switch ping, gated on Kuma and the health check", 5 * time.Minute, 0, 0, -1, true},
-	{"operator-keepalive.timer", "Keep the operator session alive", 10 * time.Minute, 0, 0, -1, true},
-	{"homelab-backup-push.timer", "Push the newest archives to the laptop when it is awake", 20 * time.Minute, 0, 0, -1, true},
-	{"adguard-pin.timer", "Re-pin AdGuard's rewrite to the LAN address", time.Hour, 0, 0, -1, true},
-	{"homelab-backup.timer", "Nightly homelab backups (the sets in backups.conf)", 0, 5, 0, -1, true},
-	{"homelab-health.timer", "Daily health check for what Kuma cannot see", 0, 7, 30, -1, true},
-	{"operator-round.timer", "The operator's daily round", 0, 8, 10, -1, true},
+	{"homelab-heartbeat.timer", "Dead-man switch ping, gated on the monitors and the health check", 5 * time.Minute, 0, 0, -1, true},
+	{"homelab-snapshot.timer", "Snapshot the app data on the pool", time.Hour, 0, 0, -1, true},
+	{"homelab-backup.timer", "Nightly backups (the sets in backups.conf)", 0, 5, 0, -1, true},
+	{"homelab-backup-copy.timer", "Copy the newest archives to the second machine", 0, 5, 20, -1, true},
+	{"homelab-health.timer", "Daily health check for what the monitors cannot see", 0, 7, 30, -1, true},
+	{"homelab-report.timer", "Daily report: what changed since yesterday", 0, 8, 10, -1, true},
 	{"homelab-restore-test.timer", "Weekly restore drill: unpack every set into RAM and compare with live", 0, 5, 45, 0, true},
+	{"homelab-scrub.timer", "Weekly scrub of the pool", 0, 2, 0, 0, true},
 	{"tailscale-cert-renew.timer", "Renew the tailnet TLS certificate", 0, 4, 0, 1, true},
 	{"apt-daily.timer", "Daily apt download activities", 0, 6, 12, -1, false},
 	{"apt-daily-upgrade.timer", "Daily apt upgrade and clean activities", 0, 6, 40, -1, false},
@@ -419,7 +447,7 @@ var timers = []timerDef{
 	{"man-db.timer", "Daily man-db regeneration", 0, 0, 21, -1, false},
 	{"fstrim.timer", "Discard unused blocks once a week", 0, 0, 30, 1, false},
 	{"systemd-tmpfiles-clean.timer", "Daily cleanup of temporary directories", 0, 3, 3, -1, false},
-	{"e2scrub_all.timer", "Periodic ext4 online metadata check", 0, 3, 10, 0, false},
+	{"fwupd-refresh.timer", "Refresh firmware update metadata", 0, 3, 40, -1, false},
 	{"kettle-descale.timer", "Remind the humans to descale the kettle", 0, 9, 0, 6, false},
 }
 
@@ -457,9 +485,9 @@ func (g *Generator) timers(now time.Time) []snapshot.Timer {
 			for i := 0; i < 14; i++ {
 				s := last.AddDate(0, 0, -i)
 				r := snapshot.Run{Start: s, End: s.Add(time.Duration(140+i%5*7) * time.Second), Result: "success",
-					Summary: "9 of 9 sets written, verified and pruned"}
+					Summary: "10 of 10 sets written, verified and pruned"}
 				if i == 9 {
-					r.Result, r.Summary = "failed", "[vaultwarden] required file is missing: rsa_key.pem - nothing pruned"
+					r.Result, r.Summary = "failed", "[forgejo] required file is missing: app.ini - nothing pruned"
 				}
 				t.Runs = append(t.Runs, r)
 			}
@@ -476,7 +504,7 @@ func (g *Generator) timers(now time.Time) []snapshot.Timer {
 
 func (g *Generator) drift(now time.Time) snapshot.Drift {
 	c := now.Add(-time.Duration(now.Unix()%300) * time.Second)
-	d := snapshot.Drift{Checked: &c, Result: "clean", Tracked: 52, Files: []snapshot.DriftFile{}, Disabled: []string{}}
+	d := snapshot.Drift{Checked: &c, Result: "clean", Tracked: 64, Files: []snapshot.DriftFile{}, Disabled: []string{}}
 	if g.Scenario == Attention {
 		d.Result = "drift"
 		d.Files = append(d.Files, snapshot.DriftFile{Path: "/etc/fail2ban/jail.local", State: "differs",
@@ -497,8 +525,8 @@ func (g *Generator) health(now time.Time) snapshot.Health {
 	last, _ := lastDaily(now, 7, 30)
 	last = last.Add(44 * time.Second)
 	h := snapshot.Health{Unit: "homelab-health.service", Last: &last, Result: "all healthy - staying quiet"}
-	for _, n := range []string{"backups", "mirror", "containers", "memory", "storage", "units", "reboot", "tls",
-		"tailscale", "dns", "power", "homeassistant", "updates", "updates-watchtower", "reminders", "guards", "config-drift"} {
+	for _, n := range []string{"backups", "copies", "containers", "memory", "storage", "drives", "snapshots", "units",
+		"reboot", "tls", "tailscale", "dns", "updates", "config-drift"} {
 		c := snapshot.HealthCategory{Name: n}
 		if g.Scenario == Attention && n == "config-drift" {
 			c.Open, c.Prio = true, "low"
