@@ -6,6 +6,7 @@ Two fixes to the collector, and the mutation run that found them. Not released y
 
 - **A snapshot that cannot be written is logged once.** The collector logs an error only when it changes, so that a lasting problem costs one line in the journal. The error of a failed write named its temporary file, whose name is new each time, so every failure looked new: one line every twenty seconds for as long as `/run/vesper` was full or not writable. A runbook that could not be copied had the same fault. The error now names the file that was meant and the reason.
 - **A container that is made again and then restarts in a loop is reported.** "N restarts in the last hour" compares Docker's restart count with the count of an hour ago. A container that is made again counts from zero, and until its new count passed the old one, or an hour went by, the page said nothing. A count that falls now starts the comparison again.
+- **Checks.** `make mutation` changes the Go code under `internal/` in one small way at a time and holds the tests to noticing each change; [`mutation.yml`](.github/workflows/mutation.yml) runs it every week. 122 new tests close the gaps the first run found, in the collector most of all: its talk with Docker, its probes and its loop had only the end-to-end run to test them. [docs/mutation-testing.md](docs/mutation-testing.md) has the result and the reason for every mutant that is left.
 
 ## 3.0.0 "Any server"
 

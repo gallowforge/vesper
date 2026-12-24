@@ -1,0 +1,35 @@
+name: mutation
+
+# The mutation run: every small change Gremlins can make to the code under
+# internal/, with the tests of the changed package run against each one. It
+# takes minutes where the other checks take seconds, so it runs once a week and
+# when it is started by hand, and never on a push. docs/mutation-testing.md has
+# the result.
+on:
+  schedule:
+    - cron: '31 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false   # no go.sum: there are no dependencies to cache
+      # The same command as on a desktop: the tool at the version the Makefile
+      # names, the same packages, the same floor under the score, and the same
+      # limits on each run of the tests (two minutes, 1 GB, GOMEMLIMIT). The
+      # end-to-end run, which needs root and Docker, is not part of it.
+      - name: the tests notice a small change to the code
+        run: make mutation
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-report
+          path: bin/mutation.json
