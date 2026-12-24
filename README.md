@@ -228,6 +228,6 @@ It is the name the section has had since the first release, and renaming it woul
 - [docs/readme/IDENTITY.md](docs/readme/IDENTITY.md): the look, and how the images on this page are made (`make shots`).
 - [MIT](LICENSE).
 
-Issues and pull requests are welcome, especially a reader for another backup tool or notifier. Run `make verify` first, and keep demo data obviously made up.
+Issues and pull requests are welcome, especially a reader for another backup tool or notifier. Run `make verify` first, and keep demo data obviously made up. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest: what is welcome, how to build and test, and what a change needs before it is merged.
 
 Made by [Ali Husain](https://gallowforge.dev).
