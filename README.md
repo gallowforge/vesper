@@ -8,7 +8,7 @@ Services, backups and alerts on one read-only page that says in plain words what
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp"><img src="docs/readme/hero-light.webp" alt="Vesper's Overview on a desktop while one service is down. The page opens with the sentence Immich is down, and under it four facts: down for 4 minutes, its check on port 2283 timed out, an alert was sent to your phone at 10:40, the other 17 services are up. Three buttons open the checklist, the app and the details. Below are the last 24 hours of every service in quarter hours, four figures (17 of 18 services up, 99.92% availability, 10 of 10 backups verified, 1 open alert), the list of services, what happened since you last looked, and the backup sets." width="840"></picture>
 
-<p align="center"><a href="https://gallowforge.github.io/vesper/"><b>Live demo</b></a> &nbsp;·&nbsp; <a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="docs/configuration.md">Configuration</a> &nbsp;·&nbsp; <a href="docs/sources.md">What Vesper reads</a></p>
+<p align="center"><a href="https://gallowforge.dev/vesper/"><b>Live demo</b></a> &nbsp;·&nbsp; <a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="docs/configuration.md">Configuration</a> &nbsp;·&nbsp; <a href="docs/sources.md">What Vesper reads</a></p>
 
 A home server that is looked after already knows a lot about itself. The backup job records what it verified, a restore drill reads the archives back, a notifier remembers every alert it sent, and systemd knows which job failed last night. That knowledge sits in half a dozen places, and the question you have on a phone at night is one question: does anything need me?
 
@@ -71,7 +71,7 @@ If a source cannot be read, a service cannot be confirmed, or a check that is se
 
 ## Quickstart
 
-The quickest look is the [live demo](https://gallowforge.github.io/vesper/): the real interface in a browser tab, on the made-up server, in any of four situations.
+The quickest look is the [live demo](https://gallowforge.dev/vesper/): the real interface in a browser tab, on the made-up server, in any of four situations.
 
 Or run the demo yourself, with nothing to set up:
 
@@ -85,6 +85,8 @@ or with the release binary (Linux, amd64 or arm64):
 curl -fsSLO https://github.com/gallowforge/vesper/releases/latest/download/vesper-linux-amd64
 chmod +x vesper-linux-amd64 && ./vesper-linux-amd64 demo     # -scenario calm | attention | incident | blind
 ```
+
+With [Homebrew](https://brew.sh) on Linux, `brew install gallowforge/tap/vesper` installs the same binary as `vesper`, and `vesper demo` runs it.
 
 The image is only a demo. Reading a host's journal, systemd and Docker socket from inside a container would hand that container most of the host, so on a real server the binary runs under systemd with exactly what it needs.
 
@@ -228,4 +230,4 @@ It is the name the section has had since the first release, and renaming it woul
 
 Issues and pull requests are welcome, especially a reader for another backup tool or notifier. Run `make verify` first, and keep demo data obviously made up.
 
-Made by [Ali Husain](https://gallowforge.github.io).
+Made by [Ali Husain](https://gallowforge.dev).

@@ -1,6 +1,6 @@
 name: pages
 
-# The live demo at https://gallowforge.github.io/vesper/: the UI as a static site, with the
+# The live demo at https://gallowforge.dev/vesper/: the UI as a static site, with the
 # generator behind `vesper demo` compiled to WebAssembly where the server would be.
 # It goes out only from a commit on main that ci has passed; release.yml starts it again
 # after a release, so the demo carries the new version number.
@@ -61,8 +61,6 @@ jobs:
       - uses: actions/configure-pages@v6
         id: pages
       - name: build the demo site
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: make pages VERSION="$(git describe --tags --abbrev=0 2>/dev/null || echo dev)"
       - uses: actions/upload-pages-artifact@v5
         with:

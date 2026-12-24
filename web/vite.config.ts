@@ -39,6 +39,7 @@ function demoSite(site: string): Plugin {
         return {
           html: html.replace(robots, '').replace(title, '<title>Vesper live demo</title>'),
           tags: [
+            { tag: 'link', attrs: { rel: 'canonical', href: site }, injectTo: 'head' as const },
             meta('name', 'description', about),
             meta('property', 'og:type', 'website'),
             meta('property', 'og:title', 'Vesper live demo'),
@@ -65,7 +66,9 @@ function demoSite(site: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const pages = mode === 'pages'
-  const site = (process.env.SITE_URL || 'https://gallowforge.github.io/vesper/').replace(/\/*$/, '/')
+  // The address people and crawlers are given for the demo. GitHub Pages hosts the files;
+  // the page says where it lives. SITE_URL names another address for a copy hosted elsewhere.
+  const site = (process.env.SITE_URL || 'https://gallowforge.dev/vesper/').replace(/\/*$/, '/')
   return {
     plugins: [preact(), ...(pages ? [demoSite(site)] : [])],
     // the demo's links are relative, so it works under /vesper/ or any other path
