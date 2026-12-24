@@ -456,7 +456,11 @@ func (c *Collector) beat(id, state string) string {
 }
 
 func (c *Collector) recentRestarts(name string, count int, now time.Time) int {
-	marks := append(c.restarts[name], restartMark{now, count})
+	marks := c.restarts[name]
+	if n := len(marks); n > 0 && count < marks[n-1].count {
+		marks = nil // the container was made again, and its count started over
+	}
+	marks = append(marks, restartMark{now, count})
 	cut := now.Add(-time.Hour)
 	i := 0
 	for i < len(marks)-1 && marks[i].t.Before(cut) {

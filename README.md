@@ -158,7 +158,7 @@ Two small processes from the same binary, with one file in RAM between them.
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Go tests, with the race detector | 82 tests in 6 packages | `go test -race -count=1 ./...` |
+| Go tests, with the race detector | 204 tests in 7 packages | `go test -race -count=1 ./...` |
 | UI tests and typecheck | 105 tests in 14 files | `cd web && npm run typecheck && npm test` |
 | Demo parity | 8 snapshots compared | `make pages && node scripts/wasm-parity.mjs pages bin/vesper` |
 | Static checks | 3 tools | `gofmt -l .`, `go vet ./...`, `shellcheck -S warning scripts/*.sh` |

@@ -4,7 +4,9 @@ package snapshot
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -353,8 +355,25 @@ func Write(p string, s *Snapshot) error {
 	return WriteBytes(p, b)
 }
 
-// WriteBytes is Write for an already-encoded document.
+// WriteBytes is Write for an already-encoded document. An error names p and
+// the reason, never the temporary file: that name is new on every call, so a
+// caller that logs an error only when it changes would log every one.
 func WriteBytes(p string, b []byte) error {
+	if err := writeBytes(p, b); err != nil {
+		var le *os.LinkError
+		var pe *fs.PathError
+		switch {
+		case errors.As(err, &le):
+			err = le.Err
+		case errors.As(err, &pe):
+			err = pe.Err
+		}
+		return fmt.Errorf("%s: %w", p, err)
+	}
+	return nil
+}
+
+func writeBytes(p string, b []byte) error {
 	dir := filepath.Dir(p)
 	tmp, err := os.CreateTemp(dir, ".state-*.json")
 	if err != nil {
