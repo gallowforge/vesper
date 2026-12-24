@@ -40,6 +40,8 @@ jobs:
         run: |
           command -v bwrap || (sudo apt-get update && sudo apt-get install -y bubblewrap)
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Newer images let bwrap run but not inside itself, which is how the test keeps its own planted step in.
+          for profile in /etc/apparmor.d/*bwrap*; do [ ! -e "$profile" ] || sudo apparmor_parser -R "$profile"; done
           make sandbox
       - name: build both architectures
         run: |
