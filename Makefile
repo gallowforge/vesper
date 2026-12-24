@@ -8,12 +8,15 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 export CGO_ENABLED = 0
-# The tool for `make mutation`, at one version. It is built into bin/ and is no dependency of the module.
+# The tool for `make mutation`, at one version. It is built into .mutation/ and is no dependency of the module.
 GREMLINS := github.com/go-gremlins/gremlins/cmd/gremlins@v0.10.1
 # The score under which `make mutation` fails.
 MUTATION_FLOOR ?= 95
+# The packages it changes, and the one mutant to run when it should not be all of them.
+MUTATION_SCOPE ?= ./internal
+MUTANT ?=
 
-.PHONY: all ui build test verify e2e release clean demo pages shots mutation
+.PHONY: all ui build test verify e2e release clean demo pages shots mutation sandbox
 
 all: build
 
@@ -37,6 +40,7 @@ verify:
 	go vet ./...
 	CGO_ENABLED=1 go test -race -count=1 ./...
 	shellcheck -S warning scripts/*.sh
+	$(MAKE) sandbox
 	GOOS=linux GOARCH=amd64 go build -trimpath -o bin/vesper ./cmd/vesper
 	GOOS=linux GOARCH=arm64 go build -trimpath -o bin/vesper-arm64 ./cmd/vesper
 	$(MAKE) pages
@@ -69,18 +73,24 @@ release: ui
 	GOOS=linux GOARCH=arm64 go build -trimpath -ldflags '$(LDFLAGS)' -o dist/vesper-linux-arm64 ./cmd/vesper
 	cd dist && sha256sum vesper-linux-* > SHA256SUMS
 
+# Shows that a changed step cannot get out of the sandbox `make mutation` runs in. Status 77: no sandbox can be made
+# on this machine, so there is nothing to test, and `make mutation` refuses to start.
+sandbox:
+	@scripts/mutation-sandbox-test.sh || test $$? -eq 77
+
 # Changes the code in one small way at a time and runs the tests of the changed package against
 # each change. It takes three to four minutes and belongs to no other target; it is a workflow of its own
 # in CI. A change can make a loop that never ends, so each run of the tests is stopped after two
 # minutes at most and when it holds more than 1 GB of memory. docs/mutation-testing.md has the
 # last result and every change that is left.
+# A changed step can delete files, so Gremlins only ever runs through scripts/mutation-sandbox.sh.
 mutation:
-	GOBIN="$(CURDIR)/bin" go install $(GREMLINS)
-	GOMEMLIMIT=1GiB nice -n 10 bin/gremlins unleash --workers 3 \
-		--timeout-coefficient 5 --timeout-min 30s --timeout-max 2m --test-memory-limit 1G \
-		--threshold-efficacy $(MUTATION_FLOOR) \
-		--exclude-files 'demo/' --exclude-files 'ui/ui\.go' \
-		--output bin/mutation.json ./internal
+	GOBIN="$(CURDIR)/.mutation/bin" go install $(GREMLINS)
+	scripts/mutation-sandbox.sh --read .mutation/bin --read "$$(go env GOROOT)" --read "$$(go env GOMODCACHE)" \
+		env PATH="$$(go env GOROOT)/bin:$$PATH" GOMODCACHE="$$(go env GOMODCACHE)" CGO_ENABLED="$$(go env CGO_ENABLED)" \
+		GOPROXY=off GOFLAGS=-buildvcs=false GOMEMLIMIT=1GiB nice -n 10 .mutation/bin/gremlins unleash --workers 3 \
+		--timeout-coefficient 5 --timeout-min 30s --timeout-max 2m --test-memory-limit 1G --exclude-files 'demo/' --exclude-files 'ui/ui\.go' \
+		$(if $(MUTANT),--mutant '$(MUTANT)',--threshold-efficacy $(MUTATION_FLOOR) --output .mutation/mutation.json) $(MUTATION_SCOPE)
 
 clean:
 	rm -rf bin dist pages internal/web/ui/dist/assets internal/web/ui/dist/index.html internal/web/ui/dist/favicon.svg

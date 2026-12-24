@@ -6,7 +6,7 @@ A mutation run changes the code in one small way at a time (a `<` into a `<=`, a
 
 | | |
 | --- | --- |
-| Tool | [Gremlins](https://github.com/go-gremlins/gremlins) v0.10.1. `make mutation` builds it into `bin/` at that version; it is not a dependency of the module. |
+| Tool | [Gremlins](https://github.com/go-gremlins/gremlins) v0.10.1. `make mutation` builds it into `.mutation/` at that version; it is not a dependency of the module. |
 | Command | `make mutation` |
 | Scope | The Go code that reads a server and decides what the page says: `internal/collect`, `internal/config`, `internal/journal`, `internal/redact`, `internal/snapshot` and `internal/web`. |
 | Not in scope | `internal/demo`, the generator of the made-up server: every figure in it is invented, so a test for each would be a second copy of the generator, and what it must get right (that every scenario is a valid snapshot, and that the binary and the live demo produce the same one) has tests of its own. `internal/web/ui`, eleven lines that hand over the built interface and behave differently before it is built. `cmd/vesper`, the command line. The interface under `web/`, which is TypeScript. |
@@ -17,10 +17,12 @@ A mutation run changes the code in one small way at a time (a `<` into a `<=`, a
 | Time | Three to four minutes on a desktop |
 | The floor | The run fails when the score is under 95%. `make mutation MUTATION_FLOOR=90` sets another floor. |
 
-The report is written to `bin/mutation.json`. One mutant can be run again alone with the id the report gives it:
+**What keeps a mutant in bounds.** A mutant is code that nobody has read, running with your rights: a step that deletes a folder of its own can become one that deletes `/tmp`. [`scripts/mutation-sandbox.sh`](../scripts/mutation-sandbox.sh) runs Gremlins in a bubblewrap sandbox. The file system is read-only there, except for `.mutation/tree/`, a copy of the clone that stands in the clone's place. `/tmp`, `/var/tmp`, `/run` and every home folder are private and start empty. There is no network, no process but its own, and none of your environment variables but `PATH` and `TERM`. Without such a sandbox, on macOS included, `make mutation` refuses to start. On GitHub it runs directly, because the machine is thrown away afterwards. [`scripts/mutation-sandbox-test.sh`](../scripts/mutation-sandbox-test.sh) plants a step that deletes `/tmp`, the home folder, the folder above the clone and the clone, and checks that all four survive.
+
+The report is written to `.mutation/mutation.json`, which the sandbox leaves in `.mutation/tree/`. One mutant can be run again alone with the id the report gives it:
 
 ```bash
-bin/gremlins unleash --mutant 'internal/collect/day.go:mark:CONDITIONALS_BOUNDARY#1' ./internal/collect
+make mutation MUTANT='internal/collect/day.go:mark:CONDITIONALS_BOUNDARY#1' MUTATION_SCOPE=./internal/collect
 ```
 
 ## The result
@@ -106,4 +108,4 @@ Each of these changes a `>` into a `>=` on a line that cuts something down to a 
 
 ## In CI
 
-[`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` every Monday and when it is started by hand, never on a push, so it adds nothing to the time of a normal run. It uploads `bin/mutation.json` as the artifact `mutation-report` and fails under the same floor. The job is stopped after an hour whatever happens. The command, the scope and the limits are the ones above: there is no difference between the local run and the one in CI.
+[`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` every Monday and when it is started by hand, never on a push, so it adds nothing to the time of a normal run. It uploads `.mutation/mutation.json` as the artifact `mutation-report` and fails under the same floor. The job is stopped after an hour whatever happens. The command, the scope and the limits are the ones above: there is no difference between the local run and the one in CI.

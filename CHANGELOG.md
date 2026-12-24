@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`make mutation` runs only in a sandbox.** It runs the code with one step changed at a time, and nothing kept a changed step from deleting or overwriting files outside the tests. No such change is known in this project; in another one, Verbatim, a run deleted everything its user had in `/tmp`. The run now sees a read-only file system, a private `/tmp` and home folder and no network, and can change only a copy of the clone. It needs Linux with bubblewrap. Without a sandbox, on macOS included, it refuses to start and says why.
+
 ## 3.0.1
 
 Two fixes to the collector, and the mutation run that found them.

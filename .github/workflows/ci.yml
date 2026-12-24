@@ -36,6 +36,11 @@ jobs:
           go test -race -count=1 ./...
       - name: shellcheck
         run: shellcheck -S warning scripts/*.sh
+      - name: a changed step of the mutation run cannot get out of its sandbox
+        run: |
+          command -v bwrap || (sudo apt-get update && sudo apt-get install -y bubblewrap)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          make sandbox
       - name: build both architectures
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/vesper ./cmd/vesper

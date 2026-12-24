@@ -1,4 +1,5 @@
 /bin/
+/.mutation/
 /dist/
 /pages/
 /web/node_modules/

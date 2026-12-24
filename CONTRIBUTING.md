@@ -85,11 +85,13 @@ cd web && npm test
 | Demo parity | The WebAssembly build has to return exactly the snapshot `vesper demo` writes, in every scenario. | `make pages && node scripts/wasm-parity.mjs pages bin/vesper` | Node, and `bin/vesper` |
 | Unit files | `systemd-analyze verify` on the shipped units. | CI | root, to install the binary where the units expect it |
 | End to end | `scripts/e2e.sh`: the shipped units with their sandbox, real Docker containers, real journal entries, Caddy in front. | `make e2e` | root, systemd, Docker, and a machine where Vesper is not installed |
-| Mutation testing | Small changes to the code under `internal/`, each of which a test must notice. Tests written for it are in files named `mutation_test.go`. | `make mutation` | nothing |
+| Mutation testing | Small changes to the code under `internal/`, each of which a test must notice. Tests written for it are in files named `mutation_test.go`. | `make mutation` | Linux with bubblewrap |
 
 `make e2e` installs units under `/run/systemd/system` and removes them when it is done. It refuses to start on a machine where Vesper is installed, because it would replace the running units. Let CI run it unless you have a throwaway machine.
 
-`make mutation` builds Gremlins v0.10.1 into `bin/`, takes three to four minutes, and fails when fewer than 95% of the mutants are killed. It runs the Go tests and nothing that needs root: the end-to-end run takes no part in it. [docs/mutation-testing.md](docs/mutation-testing.md) has the last result and the reason for every mutant that is left. When a change adds logic, run it, and either kill what survives in your lines or add the reason to that page.
+`make mutation` builds Gremlins v0.10.1 into `.mutation/`, takes three to four minutes, and fails when fewer than 95% of the mutants are killed. It runs the Go tests and nothing that needs root: the end-to-end run takes no part in it. [docs/mutation-testing.md](docs/mutation-testing.md) has the last result and the reason for every mutant that is left. When a change adds logic, run it, and either kill what survives in your lines or add the reason to that page.
+
+**A changed step can delete files.** The run executes code that nobody has read, with your rights. So it happens in a sandbox, [scripts/mutation-sandbox.sh](scripts/mutation-sandbox.sh): the file system is read-only, `/tmp` and every home folder are private and empty, there is no network, and the one folder it can change is a copy of the clone in `.mutation/tree/`. That needs Linux with bubblewrap installed. Where there is no sandbox, macOS included, `make mutation` refuses to start; run the `mutation` workflow in your fork instead. Do not run Gremlins without the sandbox.
 
 ## What CI runs
 
