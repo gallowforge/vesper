@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.0.1
 
-Two fixes to the collector, and the mutation run that found them. Not released yet.
+Two fixes to the collector, and the mutation run that found them.
 
 - **A snapshot that cannot be written is logged once.** The collector logs an error only when it changes, so that a lasting problem costs one line in the journal. The error of a failed write named its temporary file, whose name is new each time, so every failure looked new: one line every twenty seconds for as long as `/run/vesper` was full or not writable. A runbook that could not be copied had the same fault. The error now names the file that was meant and the reason.
 - **A container that is made again and then restarts in a loop is reported.** "N restarts in the last hour" compares Docker's restart count with the count of an hour ago. A container that is made again counts from zero, and until its new count passed the old one, or an hour went by, the page said nothing. A count that falls now starts the comparison again.
