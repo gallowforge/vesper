@@ -85,6 +85,7 @@ sandbox:
 # last result and every change that is left.
 # A changed step can delete files, so Gremlins only ever runs through scripts/mutation-sandbox.sh.
 mutation:
+	@scripts/mutation-sandbox.sh true  # refuses here, before anything is installed
 	GOBIN="$(CURDIR)/.mutation/bin" go install $(GREMLINS)
 	scripts/mutation-sandbox.sh --read .mutation/bin --read "$$(go env GOROOT)" --read "$$(go env GOMODCACHE)" \
 		env PATH="$$(go env GOROOT)/bin:$$PATH" GOMODCACHE="$$(go env GOMODCACHE)" CGO_ENABLED="$$(go env CGO_ENABLED)" \
