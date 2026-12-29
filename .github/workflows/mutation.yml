@@ -2,12 +2,10 @@ name: mutation
 
 # The mutation run: every small change Gremlins can make to the code under
 # internal/, with the tests of the changed package run against each one. It
-# takes minutes where the other checks take seconds, so it runs once a week and
+# takes minutes where the other checks take seconds, so it runs
 # when it is started by hand, and never on a push. docs/mutation-testing.md has
 # the result.
 on:
-  schedule:
-    - cron: '31 4 * * 1'
   workflow_dispatch:
 permissions:
   contents: read

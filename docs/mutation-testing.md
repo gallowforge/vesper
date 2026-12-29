@@ -108,4 +108,4 @@ Each of these changes a `>` into a `>=` on a line that cuts something down to a 
 
 ## In CI
 
-[`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` every Monday and when it is started by hand, never on a push, so it adds nothing to the time of a normal run. It uploads `.mutation/mutation.json` as the artifact `mutation-report` and fails under the same floor. The job is stopped after an hour whatever happens. The command, the scope and the limits are the ones above: there is no difference between the local run and the one in CI.
+[`mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` when it is started by hand, never on a push, so it adds nothing to the time of a normal run. It uploads `.mutation/mutation.json` as the artifact `mutation-report` and fails under the same floor. The job is stopped after an hour whatever happens. The command, the scope and the limits are the ones above: there is no difference between the local run and the one in CI.

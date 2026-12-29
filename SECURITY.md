@@ -50,7 +50,6 @@ it; [`deploy/caddy/Caddyfile.example`](deploy/caddy/Caddyfile.example) is one
 that is ready to use. `auth = none` is meant for a proxy that does
 its own authentication.
 
-## Reporting a problem
+## Support
 
-Please report a vulnerability privately to ali@gallowforge.dev rather
-than in a public issue. Expect a reply within a week.
+This project is shared as it is, with no support and no promise of a reply or a fix. If you find a flaw, stop using the part it affects, or fix it in your own copy: the licence allows that.

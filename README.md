@@ -223,11 +223,11 @@ It is the name the section has had since the first release, and renaming it woul
 
 ## Security, changes, licence
 
-- [SECURITY.md](SECURITY.md): the model, what each process can reach, and how to report a problem.
+- [SECURITY.md](SECURITY.md): the model, and what each process can reach.
 - [CHANGELOG.md](CHANGELOG.md): every release, with what an upgrade needs.
 - [docs/readme/IDENTITY.md](docs/readme/IDENTITY.md): the look, and how the images on this page are made (`make shots`).
 - [MIT](LICENSE).
 
-Issues and pull requests are welcome, especially a reader for another backup tool or notifier. Run `make verify` first, and keep demo data obviously made up. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest: what is welcome, how to build and test, and what a change needs before it is merged.
+This project is shared as it is. It takes no issues or pull requests, and there is no support. The licence is MIT, so you are free to copy it and change it. [CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test your own copy.
 
 Made by [Ali Husain](https://gallowforge.dev).

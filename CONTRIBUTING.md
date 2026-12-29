@@ -1,17 +1,10 @@
-# Contributing to Vesper
+# Working on your own copy
 
 Vesper puts the services, backups and alerts of one Linux server on a read-only page that says in plain words what needs attention, and why: one static Go binary with the interface inside.
 
-## What is welcome, and what is not
+This project is shared as it is. It takes no issues or pull requests, and there is no support. The licence is MIT, so you are free to copy it and change it.
 
-Welcome:
-
-- A reader for another backup tool or notifier, so that its plain status files feed the views that exist. [What Vesper reads](docs/sources.md) has the formats.
-- A machine the collector reads wrongly: a sensor, a file system, a board. The fix comes with a test that builds that machine's `/proc` and `/sys` as files.
-- A fix for a bug, with the test that shows it.
-- A correction to the documents, where one says more than the code does.
-
-Not taken, because it would undo something the project promises:
+## What it leaves out on purpose
 
 - **Anything that acts.** Vesper does not restart a service, run a backup, send an alert or renew a certificate. It reads what your own tools did, and the process behind the page cannot write.
 - **A wider sandbox.** The collector keeps one capability and writes under `/run/vesper` only; the web process has no network and no capability. [SECURITY.md](SECURITY.md) has the model, and a change that needs more than it allows is not a small change.
@@ -19,7 +12,7 @@ Not taken, because it would undo something the project promises:
 - **A guess shown as a fact.** A source that cannot be read is a blind spot and withholds the all-clear. A temperature without a stated limit is shown and not judged.
 - **Demo data that could be taken for real.** Every name, address and figure of the made-up server is invented, and obviously so.
 
-The [Limits](README.md#limits) in the README say what Vesper leaves out on purpose: other init systems, more than one host, a metrics store, TLS of its own. If you are not sure whether an idea fits, open an issue before you write it.
+The [Limits](README.md#limits) in the README say what Vesper leaves out on purpose: other init systems, more than one host, a metrics store, TLS of its own.
 
 ## What you need
 
@@ -110,9 +103,9 @@ cd web && npm test
 
 A second job, `gitleaks`, searches the whole history for secrets.
 
-[`mutation.yml`](.github/workflows/mutation.yml) is separate: it runs `make mutation` once a week and when started by hand, never on a push. `pages.yml` publishes the live demo and `release.yml` builds a release from a tag.
+[`mutation.yml`](.github/workflows/mutation.yml) is separate: it runs `make mutation` when it is started by hand, never on a push. `pages.yml` publishes the live demo and `release.yml` builds a release from a tag.
 
-## Before a change is merged
+## Before you keep a change
 
 - **A test that fails without the change.** For a bug, the test comes first and reproduces it.
 - **`make verify` passes,** and the code is formatted with `gofmt`.
@@ -124,14 +117,7 @@ A second job, `gitleaks`, searches the whole history for secrets.
   ```
 
 - **A line in [CHANGELOG.md](CHANGELOG.md)** for anything someone who runs Vesper would notice, written as what changed for them and what an upgrade needs. Work that is not released yet goes under `## Unreleased` at the top of the file.
-- **One subject per pull request,** with a title that says what changed.
-
-## Bugs and security
-
-Report a bug as a GitHub issue with what the page or `vesper check` showed, what you expected, and the output of `vesper version`. `vesper collect -once -config /etc/vesper/vesper.conf` prints the snapshot the page is drawn from; read it before you attach it, because it names your services, units and mount points.
-
-A vulnerability is reported privately, as [SECURITY.md](SECURITY.md) describes. Please do not open a public issue for one.
 
 ## Licence
 
-Vesper is under the [MIT licence](LICENSE). A contribution is accepted under the same licence.
+Vesper is under the [MIT licence](LICENSE).
